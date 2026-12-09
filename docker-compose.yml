@@ -37,9 +37,10 @@ services:
   web:
     build:
       context: .
-      target: dev
+      target: prod
+    read_only: true
     ports:
-      - "5173:5173"
+      - "5173:80"
     environment:
       VITE_API_URL: ""
       API_PROXY_TARGET: http://api:4000
