@@ -34,22 +34,42 @@ services:
     depends_on:
       - db
 
+  # web:
+  #   build:
+  #     context: .
+  #   read_only: true
+  #   ports:
+  #     - "5173:80"
+  #   environment:
+  #     VITE_API_URL: ""
+  #     API_PROXY_TARGET: http://api:4000
+  #     VITE_GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
+  #   volumes:
+  #     - ./:/app
+  #     - web_node_modules:/app/node_modules
+  #   depends_on:
+  #     - api
   web:
-    build:
-      context: .
-      target: prod
-    read_only: true
+    build: .
     ports:
-      - "5173:80"
+      - "8080:8080"
+    read_only: true
+    depends_on:
+      - api
     environment:
       VITE_API_URL: ""
       API_PROXY_TARGET: http://api:4000
       VITE_GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
     volumes:
       - ./:/app
-      - web_node_modules:/app/node_modules
-    depends_on:
-      - api
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "1000:1000"
+    restart: unless-stopped
 
 volumes:
   api_node_modules:
