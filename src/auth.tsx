@@ -37,7 +37,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, [token])
 
     function login() {
-        const state = crypto.randomUUID()          // CSRF protection
+        // TODO Requires HTTPS! // const state = crypto.randomUUID()          // CSRF protection
+        const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')  // CSRF protection
         sessionStorage.setItem('oauth_state', state)
 
         const params = new URLSearchParams({
