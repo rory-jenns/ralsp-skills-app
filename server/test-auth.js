@@ -1,23 +1,25 @@
 #!/usr/bin/env node
+// Smoke-tests authenticated access with a token from GitHub sign-in.
+// Get a token by signing in through the web app and copying localStorage.token.
 const axios = require('axios')
 
 const BASE = process.env.API_BASE
-const email = process.argv[2] || process.env.ADMIN_EMAIL || 'admin@example.com'
-const password = process.argv[3] || process.env.ADMIN_PASSWORD
+const token = process.argv[2] || process.env.TOKEN
 
-if (!password) {
-  console.error('Usage: node test-auth.js <admin-email> <admin-password>   OR set ADMIN_PASSWORD env var')
+if (!token) {
+  console.error('Usage: node test-auth.js <token>   OR set TOKEN env var')
   process.exit(1)
 }
 
+// The API rejects requests that don't look like they came from the web app
+const headers = { Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' }
+
 async function run() {
   try {
-    const login = await axios.post(`${BASE}/api/auth/login`, { email, password })
-    const token = login.data.token
-    console.log('Login succeeded, token length', token.length)
+    const me = await axios.get(`${BASE}/api/auth/me`, { headers })
+    console.log('Token valid for user:', me.data.email)
 
-    // try protected route
-    const res = await axios.post(`${BASE}/api/teams`, { name: 'Test Team from script', description: 'Created by test-auth' }, { headers: { Authorization: `Bearer ${token}` } })
+    const res = await axios.post(`${BASE}/api/teams`, { name: 'Test Team from script', description: 'Created by test-auth' }, { headers })
     console.log('Protected POST /api/teams succeeded:', res.data.id)
     console.log('Test passed')
   } catch (err) {

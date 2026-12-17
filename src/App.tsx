@@ -2,7 +2,6 @@ import React, { useState } from 'react'
 import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
 import Home from './pages/Home'
 import Login from './pages/Login'
-import SignUp from './pages/SignUp'
 import MySkills from './pages/MySkills'
 import GitHubCallback from './pages/GitHubCallback'
 import { AuthProvider, useAuth } from './auth'
@@ -67,7 +66,6 @@ export default function App() {
                                 </div>
                             ) : (
                                 <div>
-                                    <NavLink to="/register" className="rounded-md px-3 py-2 text-sm bg-slate-100 text-slate-700 hover:bg-slate-50">Sign Up</NavLink>
                                     <NavLink to="/login" className="rounded-md px-3 py-2 text-sm bg-slate-100 text-slate-700 hover:bg-slate-50">Sign in</NavLink>
                                 </div>
                             )}
@@ -96,7 +94,6 @@ export default function App() {
                         <Routes>
                             <Route path="/" element={<Home />} />
                             <Route path="/login" element={<Login />} />
-                            <Route path="/register" element={<SignUp />} />
                             <Route path="/my-skills" element={<MySkills />} />
                             <Route path="/auth/github/callback" element={<GitHubCallback />} />
                         </Routes>

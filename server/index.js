@@ -1,7 +1,6 @@
 require('dotenv').config()
 const express = require('express')
 const cors = require('cors')
-const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
 const { pool, initSchema, newId } = require('./db')
 
@@ -36,7 +35,13 @@ app.use('/api', requireAppAccess)
 // Wraps async handlers so errors reach the error handler (Express 4 doesn't do this itself)
 const h = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
 
-const signToken = user => jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET)
+const TOKEN_TTL = '24h'
+const signToken = user => jwt.sign(
+    { id: user.id, email: user.email, role: user.role },
+    JWT_SECRET,
+    { algorithm: 'HS256', expiresIn: TOKEN_TTL }
+)
+// password_hash is a legacy column from email login; strip it from any RETURNING * row
 const publicUser = ({ password_hash, ...rest }) => rest
 const canEdit = (user, row) => user.role === 'admin' || row.owner_id === user.id
 const likePattern = q => `%${String(q).replace(/[\\%_]/g, c => '\\' + c)}%`
@@ -95,7 +100,8 @@ async function requireAuth(req, res, next) {
     if (scheme !== 'Bearer' || !token) return res.status(401).json({ error: 'Missing token' })
     let payload
     try {
-        payload = jwt.verify(token, JWT_SECRET)
+        // maxAge also rejects older tokens that were issued without an exp claim
+        payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'], maxAge: TOKEN_TTL })
     } catch {
         return res.status(401).json({ error: 'Invalid token' })
     }
@@ -145,33 +151,22 @@ function deleteOwned(table, label) {
     })]
 }
 
+// Restricts a route to admins. Wraps a single handler or a handler chain from the helpers above:
+//   app.post('/api/categories', ...requireAdmin(createOwned('categories')))
+//   app.get('/api/teams/:id', requireAdmin(getOne('teams', 'Team')))
+// requireAuth always runs first; a requireAuth already in the chain is dropped so it doesn't run twice.
+function requireAdmin(handlers) {
+    const rest = [handlers].flat().filter(fn => fn !== requireAuth)
+    const adminOnly = (req, res, next) => {
+        if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin only' })
+        next()
+    }
+    return [requireAuth, adminOnly, ...rest]
+}
+
 // ---------- auth ----------
 
-app.post('/api/auth/register', h(async (req, res) => {
-    const { name, email, password, team_id } = req.body
-    if (!email || !password) return res.status(400).json({ error: 'email and password required' })
-    const exists = await pool.query('SELECT 1 FROM users WHERE email = $1', [email])
-    if (exists.rowCount) return res.status(409).json({ error: 'User exists' })
-    const user = await insertRow('users', {
-        id: newId(),
-        name: name ?? null,
-        email,
-        team_id: team_id || null,
-        password_hash: bcrypt.hashSync(password, 10),
-        role: 'user',
-    })
-    res.status(201).json({ user: publicUser(user), token: signToken(user) })
-}))
-
-app.post('/api/auth/login', h(async (req, res) => {
-    const { email, password } = req.body
-    const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [email])
-    const user = rows[0]
-    if (!user || !user.password_hash || !bcrypt.compareSync(password || '', user.password_hash)) {
-        return res.status(401).json({ error: 'Invalid credentials' })
-    }
-    res.json({ token: signToken(user), user: publicUser(user) })
-}))
+// GitHub SSO is the only way to sign in. Email/password login and registration have been removed.
 
 app.get('/api/auth/me', requireAuth, (req, res) => {
     res.json(req.user)
@@ -186,9 +181,41 @@ app.post('/api/auth/github', h(async (req, res) => {
     const { code } = req.body
     if (!code) return res.status(400).json({ error: 'code required' })
     if (!GITHUB_CLIENT_ID || !GITHUB_CLIENT_SECRET) {
-        return res.status(500).json({ error: 'GitHub login is not configured' })
+        const missing = [!GITHUB_CLIENT_ID && 'GITHUB_CLIENT_ID', !GITHUB_CLIENT_SECRET && 'GITHUB_CLIENT_SECRET'].filter(Boolean)
+        return res.status(500).json({
+            error: 'GitHub login is not configured',
+            stage: 'config',
+            detail: `Missing on the API server: ${missing.join(', ')}`,
+        })
     }
 
+    // Node's fetch throws a bare "fetch failed" on network errors; the real reason is in err.cause
+    const fetch = async (url, opts) => {
+        try {
+            return await globalThis.fetch(url, { ...opts, signal: AbortSignal.timeout(10000) })
+        } catch (err) {
+            const cause = err.cause?.code || err.cause?.message || err.name || err.message
+            const e = new Error(`Could not reach ${new URL(url).host}: ${cause}`)
+            e.githubNetwork = true
+            throw e
+        }
+    }
+
+    try {
+        return await githubSignIn(req, res, code, fetch)
+    } catch (err) {
+        if (err.githubNetwork) {
+            console.warn('GitHub request failed:', err.message)
+            return res.status(502).json({ error: 'Could not contact GitHub', stage: 'network', detail: err.message })
+        }
+        if (PG_ERRORS[err.code] || process.env.NODE_ENV === 'production') throw err
+        // Development only: surface the exception instead of a bare "Server error"
+        console.error('GitHub sign-in error:', err)
+        return res.status(500).json({ error: 'GitHub sign-in error', stage: 'server', detail: err.message })
+    }
+}))
+
+async function githubSignIn(req, res, code, fetch) {
     // 1. Exchange the one-time code for a GitHub access token
     const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
         method: 'POST',
@@ -199,8 +226,19 @@ app.post('/api/auth/github', h(async (req, res) => {
             code,
         }),
     })
-    const { access_token } = await tokenRes.json()
-    if (!access_token) return res.status(401).json({ error: 'GitHub login failed' })
+    const tokenBody = await tokenRes.json().catch(() => ({}))
+    // GitHub reports a bad code, redirect_uri or client secret as HTTP 200 with an `error` field
+    if (!tokenRes.ok || !tokenBody.access_token) {
+        const detail = tokenBody.error_description || tokenBody.error || `HTTP ${tokenRes.status}`
+        console.warn('GitHub token exchange failed:', tokenRes.status, tokenBody.error, tokenBody.error_description)
+        return res.status(401).json({
+            error: 'GitHub login failed',
+            stage: 'token_exchange',
+            github_error: tokenBody.error || null,
+            detail,
+        })
+    }
+    const { access_token } = tokenBody
 
     const ghHeaders = {
         Authorization: `Bearer ${access_token}`,
@@ -208,15 +246,42 @@ app.post('/api/auth/github', h(async (req, res) => {
         'User-Agent': 'your-app-name', // GitHub requires a User-Agent
     }
 
+    // Calls the GitHub API and keeps the status, so failures can be reported back
+    const ghGet = async url => {
+        const r = await fetch(url, { headers: ghHeaders })
+        return { ok: r.ok, status: r.status, body: await r.json().catch(() => ({})) }
+    }
+    const ghFailure = (res, stage, r) => {
+        console.warn(`GitHub ${stage} failed:`, r.status, r.body?.message)
+        return res.status(502).json({
+            error: `GitHub ${stage.replace('_', ' ')} failed`,
+            stage,
+            github_status: r.status,
+            detail: r.body?.message || `HTTP ${r.status}`,
+        })
+    }
+
     // 2. Fetch the GitHub profile and emails
-    const [profile, emails] = await Promise.all([
-        fetch('https://api.github.com/user', { headers: ghHeaders }).then(r => r.json()),
-        fetch('https://api.github.com/user/emails', { headers: ghHeaders }).then(r => r.json()),
+    const [profileRes, emailsRes] = await Promise.all([
+        ghGet('https://api.github.com/user'),
+        ghGet('https://api.github.com/user/emails'),
     ])
-    if (!profile.id) return res.status(401).json({ error: 'GitHub profile fetch failed' })
+    if (!profileRes.ok || !profileRes.body.id) return ghFailure(res, 'profile_fetch', profileRes)
+    // A 403/404 here usually means the user:email scope wasn't granted
+    if (!emailsRes.ok || !Array.isArray(emailsRes.body)) return ghFailure(res, 'email_fetch', emailsRes)
+    const profile = profileRes.body
+    const emails = emailsRes.body
 
     const email = emails.find(e => e.primary && e.verified)?.email
-    if (!email) return res.status(400).json({ error: 'GitHub account has no verified email' })
+    if (!email) {
+        return res.status(400).json({
+            error: 'GitHub account has no verified email',
+            stage: 'email_check',
+            detail: emails.length
+                ? 'Your primary GitHub email is not verified. Verify it at github.com/settings/emails.'
+                : 'GitHub returned no email addresses for this account.',
+        })
+    }
 
     const githubId = String(profile.id)
 
@@ -238,9 +303,9 @@ app.post('/api/auth/github', h(async (req, res) => {
         }
     }
 
-    // 4. Issue the same JWT as the password login
+    // 4. Issue the app's JWT
     res.json({ token: signToken(user), user: publicUser(user) })
-}))
+}
 
 
 
@@ -269,7 +334,7 @@ app.get('/api/users/:id', h(async (req, res) => {
 
 app.post('/api/users', requireAuth, h(async (req, res) => {
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Forbidden' })
-    const { name, email, password, role, team_id } = req.body
+    const { name, email, role, team_id } = req.body
     if (!email) return res.status(400).json({ error: 'email required' })
     const user = await insertRow('users', {
         id: newId(),
@@ -277,7 +342,6 @@ app.post('/api/users', requireAuth, h(async (req, res) => {
         email,
         role: role === 'admin' ? 'admin' : 'user',
         team_id: team_id || null,
-        password_hash: password ? bcrypt.hashSync(password, 10) : null,
     })
     res.status(201).json(publicUser(user))
 }))
@@ -286,7 +350,7 @@ app.put('/api/users/:id', requireAuth, h(async (req, res) => {
     const isSelf = req.user.id === req.params.id
     if (!isSelf && req.user.role !== 'admin') return res.status(403).json({ error: 'Forbidden' })
 
-    const { name, email, team_id, password, role } = req.body
+    const { name, email, team_id, role } = req.body
     if (role !== undefined && req.user.role !== 'admin') {
         return res.status(403).json({ error: 'Only admins can change roles' })
     }
@@ -296,7 +360,6 @@ app.put('/api/users/:id', requireAuth, h(async (req, res) => {
     if (email !== undefined) changes.email = email
     if (team_id !== undefined) changes.team_id = team_id || null
     if (role !== undefined) changes.role = role === 'admin' ? 'admin' : 'user'
-    if (password) changes.password_hash = bcrypt.hashSync(password, 10)
 
     const user = await updateRow('users', req.params.id, changes)
     if (!user) return res.status(404).json({ error: 'User not found' })
