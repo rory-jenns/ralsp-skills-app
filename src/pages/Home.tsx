@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import axios from 'axios'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../auth'
 
 interface Metrics {
     teams: number
-    users: number
+    users: number | null
     skills: number
     projects: number
 }
@@ -19,17 +20,20 @@ const cards = [
 export default function Home() {
     const [metrics, setMetrics] = useState<Metrics | null>(null)
     const [topSkills, setTopSkills] = useState<string[]>([])
+    // Reload when sign-in completes: the user count needs the auth header, which is set after first render
+    const userId = useAuth().user?.id
 
     useEffect(() => {
         Promise.all([
             axios.get('/api/teams'),
-            axios.get('/api/users'),
+            // Listing users needs sign-in: signed-out visitors see "-" for the user count
+            axios.get('/api/users').catch(() => ({ data: null })),
             axios.get('/api/skills'),
             axios.get('/api/projects')
         ]).then(([teams, users, skills, projects]) => {
             setMetrics({
                 teams: teams.data.length,
-                users: users.data.length,
+                users: users.data ? users.data.length : null,
                 skills: skills.data.length,
                 projects: projects.data.length
             })
@@ -50,7 +54,7 @@ export default function Home() {
                 .map(([skillId]) => skillMap[skillId] || skillId)
             setTopSkills(sorted)
         })
-    }, [])
+    }, [userId])
 
     return (
         <div className="space-y-8">
@@ -73,7 +77,7 @@ export default function Home() {
                         <div className="mt-4 flex items-end gap-3">
                             <div className={`h-12 w-12 rounded-3xl bg-gradient-to-br ${card.accent} shadow-inner shadow-slate-700/10`} />
                             <div>
-                                <div className="text-4xl font-semibold text-slate-900">{metrics ? (metrics as any)[card.field] : '-'}</div>
+                                <div className="text-4xl font-semibold text-slate-900">{(metrics as any)?.[card.field] ?? '-'}</div>
                                 <div className="text-sm text-slate-500">Total {card.label.toLowerCase()}</div>
                             </div>
                         </div>

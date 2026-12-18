@@ -38,11 +38,15 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
     {
         group: 'Teams',
         endpoints: [
-            { method: 'GET', path: '/api/teams', description: 'List teams' },
+            { method: 'GET', path: '/api/teams', description: 'List teams, with member_count' },
             { method: 'GET', path: '/api/teams/:id', description: 'Get a team', fields: [id()] },
             {
                 method: 'POST', path: '/api/teams', auth: 'user', description: 'Create a team',
                 fields: [{ name: 'name', in: 'body' }, { name: 'description', in: 'body' }],
+            },
+            {
+                method: 'PUT', path: '/api/teams/:id', auth: 'user', description: 'Update a team (owner or admin; names are unique)',
+                fields: [id(), { name: 'name', in: 'body' }, { name: 'description', in: 'body' }],
             },
             { method: 'DELETE', path: '/api/teams/:id', auth: 'user', description: 'Delete a team (owner or admin)', fields: [id()] },
         ],
@@ -52,6 +56,10 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
         endpoints: [
             { method: 'GET', path: '/api/teams/:id/members', description: 'A team’s members', fields: [id()] },
             { method: 'GET', path: '/api/users/:id/teams', description: 'The teams a user belongs to', fields: [id()] },
+            {
+                method: 'GET', path: '/api/teams/:id/overview', auth: 'user',
+                description: 'Members with skills, aggregated team skills and team projects (members, lead or admin)', fields: [id()],
+            },
             {
                 method: 'POST', path: '/api/teams/:id/members', auth: 'user', description: 'Add a member (self, team owner or admin)',
                 fields: [id(), { name: 'user_id', in: 'body' }],
@@ -65,8 +73,13 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
     {
         group: 'Users',
         endpoints: [
-            { method: 'GET', path: '/api/users', description: 'List users, optionally only members of a team', fields: [{ name: 'team_id', in: 'query' }] },
-            { method: 'GET', path: '/api/users/:id', description: 'Get a user', fields: [id()] },
+            { method: 'GET', path: '/api/users', auth: 'user', description: 'List users (no emails), optionally only members of a team', fields: [{ name: 'team_id', in: 'query' }] },
+            { method: 'GET', path: '/api/users/:id', auth: 'user', description: 'Get a user (no email)', fields: [id()] },
+            {
+                method: 'GET', path: '/api/admin/users', auth: 'admin', description: 'List users with emails, optionally only members of a team',
+                fields: [{ name: 'team_id', in: 'query' }],
+            },
+            { method: 'GET', path: '/api/admin/users/:id', auth: 'admin', description: 'Get a user with email', fields: [id()] },
             {
                 method: 'POST', path: '/api/users', auth: 'admin', description: 'Create a user',
                 fields: [
@@ -135,7 +148,7 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
                     { name: 'summary', in: 'body' },
                     { name: 'owner_team_id', in: 'body' },
                     { name: 'status', in: 'body' },
-                    { name: 'required_skills', in: 'body', kind: 'json', placeholder: '[{"skill_id":"…","level":"advanced"}]' },
+                    { name: 'required_skills', in: 'body', kind: 'json', placeholder: '[{"skill_id":"…","min_level":"advanced"}]' },
                 ],
             },
             {
@@ -146,7 +159,7 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
                     { name: 'summary', in: 'body' },
                     { name: 'owner_team_id', in: 'body' },
                     { name: 'status', in: 'body' },
-                    { name: 'required_skills', in: 'body', kind: 'json', placeholder: '[{"skill_id":"…","level":"advanced"}]' },
+                    { name: 'required_skills', in: 'body', kind: 'json', placeholder: '[{"skill_id":"…","min_level":"advanced"}]' },
                 ],
             },
             { method: 'DELETE', path: '/api/projects/:id', auth: 'user', description: 'Delete a project (owner or admin)', fields: [id()] },
@@ -193,7 +206,7 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
             {
                 method: 'GET', path: '/api/search', description: 'Search everything, or one type',
                 fields: [
-                    { name: 'q', in: 'query' },
+                    { name: 'q', in: 'query', placeholder: 'users match on name only' },
                     { name: 'type', in: 'query', options: ['all', 'users', 'skills', 'projects', 'teams', 'categories'] },
                 ],
             },

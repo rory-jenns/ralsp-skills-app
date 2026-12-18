@@ -20,7 +20,9 @@ const isAdminEmail = email => ADMIN_EMAILS.has(String(email || '').toLowerCase()
 const LEVEL_RANK = { beginner: 1, intermediate: 2, advanced: 3, expert: 4 }
 
 // Columns that are safe to send to clients.
-const USER_COLS = 'id, name, email, role, created_at, updated_at'
+const USER_COLS = 'id, name, role, created_at, updated_at'
+// Admin-only view of a user (GET /api/admin/users): adds the email address
+const ADMIN_USER_COLS = `${USER_COLS}, email`
 
 const app = express()
 app.use(cors({ origin: FRONTEND_ORIGIN }))
@@ -132,11 +134,73 @@ function getOne(table, label) {
     })
 }
 
+// Extra rules for the name column, per table. Team pages are addressed by name: /my-team/<slug>,
+// where the slug is the name with spaces replaced by hyphens (see src/teamNames.ts, which mirrors this).
+const NAME_RULES = {
+    teams: {
+        // Whitelist: ASCII letters and digits, single spaces, and a few common punctuation marks.
+        // No slashes, backslashes, % or # (they break URLs), and nothing more exotic.
+        allowed: /^[A-Za-z0-9 ,.\-_=+&'?!():]+$/,
+        allowedText: "letters, numbers, spaces and , . - _ = + & ' ? ! ( ) :",
+        maxLength: 80,
+        // Slugs that clash with page routes: /my-team/create is the new-team form
+        reserved: new Set(['create']),
+        // Unique by slug, so "My Team" and "my-team" can't both exist (they'd share a URL)
+        uniqueBy: 'slug',
+    },
+    skills: {
+        // Stored as typed, but "Python" and "python" can't both exist
+        uniqueBy: 'name',
+    },
+}
+const nameSlug = name => name.replace(/\s+/g, '-')
+
+// Cleans and checks a name for a create or update.
+// Returns { name } (the cleaned name) on success, or { status, error }.
+async function checkName(table, raw, exceptId = null) {
+    const rules = NAME_RULES[table]
+    // Trim, and collapse runs of whitespace (including tabs and newlines) to one space
+    const name = String(raw ?? '').trim().replace(/\s+/g, ' ')
+    if (!name) return { status: 400, error: 'name is required' }
+    if (!rules) return { name }
+
+    if (rules.maxLength && name.length > rules.maxLength) {
+        return { status: 400, error: `Name must be at most ${rules.maxLength} characters` }
+    }
+    if (rules.allowed) {
+        if (!rules.allowed.test(name)) return { status: 400, error: `Name may only contain ${rules.allowedText}` }
+        if (!/[A-Za-z0-9]/.test(name)) return { status: 400, error: 'Name must contain at least one letter or number' }
+    }
+    if (rules.reserved?.has(nameSlug(name).toLowerCase())) return { status: 400, error: `"${name}" is a reserved name` }
+
+    if (rules.uniqueBy) {
+        // Compare case-insensitively, with whitespace collapsed; by slug, spaces also match hyphens
+        const sep = rules.uniqueBy === 'slug' ? '-' : ' '
+        const key = name.replace(/ /g, sep).toLowerCase()
+        const { rows } = await pool.query(
+            `SELECT name FROM ${table}
+             WHERE lower(regexp_replace(btrim(name), '\\s+', $3, 'g')) = $1 AND ($2::text IS NULL OR id <> $2)
+             LIMIT 1`,
+            [key, exceptId, sep]
+        )
+        if (rows.length) {
+            const existing = rows[0].name
+            const note = existing === name ? ''
+                : existing.toLowerCase() === name.toLowerCase() ? ` (as "${existing}")`
+                    : ` ("${existing}" has the same address)`
+            return { status: 409, error: `A record named "${name}" already exists${note}` }
+        }
+    }
+    return { name }
+}
+
 // Any signed-in user may create. Rows in OWNED_TABLES are owned by their creator.
 function createRecord(table) {
     return [requireAuth, h(async (req, res) => {
         const data = editable(table, req.body)
-        if (!data.name) return res.status(400).json({ error: 'name is required' })
+        const checked = await checkName(table, data.name)
+        if (checked.error) return res.status(checked.status).json({ error: checked.error })
+        data.name = checked.name
         const owner = OWNED_TABLES.has(table) ? { owner_id: req.user.id } : {}
         const row = await insertRow(table, { id: newId(), ...owner, ...data })
         res.status(201).json(row)
@@ -148,7 +212,13 @@ function updateRecord(table, label) {
         const row = await getRow(table, req.params.id)
         if (!row) return res.status(404).json({ error: `${label} not found` })
         if (!canEdit(req.user, table, row)) return res.status(403).json({ error: 'Forbidden' })
-        res.json(await updateRow(table, row.id, editable(table, req.body)))
+        const changes = editable(table, req.body)
+        if (changes.name !== undefined) {
+            const checked = await checkName(table, changes.name, row.id)
+            if (checked.error) return res.status(checked.status).json({ error: checked.error })
+            changes.name = checked.name
+        }
+        res.json(await updateRow(table, row.id, changes))
     })]
 }
 
@@ -254,7 +324,7 @@ async function githubSignIn(req, res, code, fetch) {
     const ghHeaders = {
         Authorization: `Bearer ${access_token}`,
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'your-app-name', // GitHub requires a User-Agent
+        'User-Agent': '26-ralsp-skills', // GitHub requires a User-Agent
     }
 
     // Calls the GitHub API and keeps the status, so failures can be reported back
@@ -327,9 +397,16 @@ async function githubSignIn(req, res, code, fetch) {
 
 // ---------- teams ----------
 
-app.get('/api/teams', h(async (req, res) => res.json(await listAll('teams'))))
+app.get('/api/teams', h(async (req, res) => {
+    const { rows } = await pool.query(
+        `SELECT t.*, (SELECT COUNT(*) FROM user_teams ut WHERE ut.team_id = t.id)::int AS member_count
+         FROM teams t ORDER BY t.created_at, t.id`
+    )
+    res.json(rows)
+}))
 app.get('/api/teams/:id', getOne('teams', 'Team'))
 app.post('/api/teams', ...createRecord('teams'))
+app.put('/api/teams/:id', ...updateRecord('teams', 'Team'))
 app.delete('/api/teams/:id', ...deleteRecord('teams', 'Team'))
 
 // ---------- team membership (user_teams) ----------
@@ -379,26 +456,103 @@ function membershipHandler(action) {
     })]
 }
 
+// Team page data, for its members, its lead (the team's owner) and admins: members with their skills,
+// the team's skills aggregated by level, and the projects the team owns.
+// can_manage tells the client whether this user may edit the team and its membership.
+app.get('/api/teams/:id/overview', requireAuth, h(async (req, res) => {
+    const team = await getRow('teams', req.params.id)
+    if (!team) return res.status(404).json({ error: 'Team not found' })
+    const canManage = canEdit(req.user, 'teams', team)
+    if (!canManage) {
+        const { rowCount } = await pool.query(
+            'SELECT 1 FROM user_teams WHERE team_id = $1 AND user_id = $2', [team.id, req.user.id])
+        if (!rowCount) return res.status(403).json({ error: 'Only team members, the team lead or an admin can view this' })
+    }
+
+    const [membersRes, memberSkillsRes, skillsRes, projectsRes] = await Promise.all([
+        pool.query(
+            `SELECT ${USER_COLS.split(', ').map(c => 'u.' + c).join(', ')}
+             FROM users u JOIN user_teams ut ON ut.user_id = u.id
+             WHERE ut.team_id = $1 ORDER BY u.name, u.id`,
+            [team.id]
+        ),
+        pool.query(
+            `SELECT us.user_id, us.skill_id, s.name AS skill_name, us.level
+             FROM user_skills us
+             JOIN user_teams ut ON ut.user_id = us.user_id AND ut.team_id = $1
+             JOIN skills s ON s.id = us.skill_id
+             ORDER BY s.name`,
+            [team.id]
+        ),
+        pool.query(
+            `SELECT s.id AS skill_id, s.name, c.name AS category_name,
+                    COUNT(*)::int AS members,
+                    COUNT(*) FILTER (WHERE us.level = 'beginner')::int     AS beginner,
+                    COUNT(*) FILTER (WHERE us.level = 'intermediate')::int AS intermediate,
+                    COUNT(*) FILTER (WHERE us.level = 'advanced')::int     AS advanced,
+                    COUNT(*) FILTER (WHERE us.level = 'expert')::int       AS expert
+             FROM user_skills us
+             JOIN user_teams ut ON ut.user_id = us.user_id AND ut.team_id = $1
+             JOIN skills s ON s.id = us.skill_id
+             LEFT JOIN categories c ON c.id = s.category_id
+             GROUP BY s.id, s.name, c.name
+             ORDER BY members DESC, s.name`,
+            [team.id]
+        ),
+        pool.query('SELECT * FROM projects WHERE owner_team_id = $1 ORDER BY created_at, id', [team.id]),
+    ])
+
+    const skillsByUser = new Map()
+    for (const r of memberSkillsRes.rows) {
+        if (!skillsByUser.has(r.user_id)) skillsByUser.set(r.user_id, [])
+        skillsByUser.get(r.user_id).push({ skill_id: r.skill_id, skill_name: r.skill_name, level: r.level })
+    }
+
+    // Names for every skill the projects require, including ones no member has
+    const requiredIds = [...new Set(projectsRes.rows.flatMap(p => (p.required_skills || []).map(r => r.skill_id)))]
+    const { rows: requiredSkills } = await pool.query('SELECT id, name FROM skills WHERE id = ANY($1)', [requiredIds])
+
+    res.json({
+        team,
+        can_manage: canManage,
+        members: membersRes.rows.map(u => ({ ...u, skills: skillsByUser.get(u.id) || [] })),
+        skills: skillsRes.rows,
+        projects: projectsRes.rows,
+        skill_names: Object.fromEntries(requiredSkills.map(s => [s.id, s.name])),
+    })
+}))
+
 app.post('/api/teams/:id/members', ...membershipHandler('add'))
 app.delete('/api/teams/:id/members/:userId', ...membershipHandler('remove'))
 
 // ---------- users ----------
 
-app.get('/api/users', h(async (req, res) => {
-    const { rows } = await pool.query(
-        `SELECT ${USER_COLS} FROM users
-         WHERE ($1::text IS NULL OR EXISTS (SELECT 1 FROM user_teams ut WHERE ut.user_id = users.id AND ut.team_id = $1))
-         ORDER BY created_at, id`,
-        [req.query.team_id || null]
-    )
-    res.json(rows)
-}))
+// Lists users with the given columns, optionally only members of one team (?team_id=)
+function listUsers(cols) {
+    return h(async (req, res) => {
+        const { rows } = await pool.query(
+            `SELECT ${cols} FROM users
+             WHERE ($1::text IS NULL OR EXISTS (SELECT 1 FROM user_teams ut WHERE ut.user_id = users.id AND ut.team_id = $1))
+             ORDER BY created_at, id`,
+            [req.query.team_id || null]
+        )
+        res.json(rows)
+    })
+}
 
-app.get('/api/users/:id', h(async (req, res) => {
-    const { rows } = await pool.query(`SELECT ${USER_COLS} FROM users WHERE id = $1`, [req.params.id])
-    if (!rows[0]) return res.status(404).json({ error: 'User not found' })
-    res.json(rows[0])
-}))
+function getUser(cols) {
+    return h(async (req, res) => {
+        const { rows } = await pool.query(`SELECT ${cols} FROM users WHERE id = $1`, [req.params.id])
+        if (!rows[0]) return res.status(404).json({ error: 'User not found' })
+        res.json(rows[0])
+    })
+}
+
+// Signed-in users see the public columns; admins can also see emails under /api/admin/
+app.get('/api/users', requireAuth, listUsers(USER_COLS))
+app.get('/api/users/:id', requireAuth, getUser(USER_COLS))
+app.get('/api/admin/users', ...requireAdmin(listUsers(ADMIN_USER_COLS)))
+app.get('/api/admin/users/:id', ...requireAdmin(getUser(ADMIN_USER_COLS)))
 
 app.post('/api/users', requireAuth, h(async (req, res) => {
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Forbidden' })
@@ -424,8 +578,9 @@ app.put('/api/users/:id', requireAuth, h(async (req, res) => {
 
     const changes = {}
     if (name !== undefined) changes.name = name
-    if (email !== undefined) changes.email = email
     if (role !== undefined) changes.role = role === 'admin' ? 'admin' : 'user'
+    // Do NOT let users change their email. Security reasons -> admin is checked by email only.
+    // if (email !== undefined) changes.email = email
 
     const user = await updateRow('users', req.params.id, changes)
     if (!user) return res.status(404).json({ error: 'User not found' })
@@ -623,7 +778,8 @@ app.get('/api/search', h(async (req, res) => {
     const q = likePattern(req.query.q || '')
     const searches = {
         users: async () => (await pool.query(
-            `SELECT ${USER_COLS} FROM users WHERE name ILIKE $1 OR email ILIKE $1`, [q])).rows,
+            // Name only: matching on email would let anyone probe for addresses
+            `SELECT ${USER_COLS} FROM users WHERE name ILIKE $1`, [q])).rows,
         skills: async () => (await pool.query(
             `SELECT s.* FROM skills s
              LEFT JOIN categories c ON c.id = s.category_id

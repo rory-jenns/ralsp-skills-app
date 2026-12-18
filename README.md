@@ -18,12 +18,11 @@ npm run build
 npm run preview
 ```
 
-Run lint, format and tests:
+Run lint, format and typecheck:
 
 ```powershell
 npm run lint
 npm run format
-npm run test
 npm run typecheck
 ```
 
@@ -43,12 +42,7 @@ Run with:
 ## Sign-in & admin setup
 
 Sign-in is via GitHub only; an account is created the first time someone signs in. Users whose email is
-listed in `ADMIN_EMAIL` (comma-separated) are made admins. To smoke-test an authenticated request, sign in
-through the web app, copy `localStorage.token`, then run from the `server/` folder:
-
-```bash
-API_BASE=http://localhost:4000 node test-auth.js <token>
-```
+listed in `ADMIN_EMAIL` (comma-separated) are made admins.
 
 ## Deployment
 
