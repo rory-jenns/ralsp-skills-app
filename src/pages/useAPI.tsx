@@ -48,9 +48,24 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
         ],
     },
     {
+        group: 'Team membership',
+        endpoints: [
+            { method: 'GET', path: '/api/teams/:id/members', description: 'A team’s members', fields: [id()] },
+            { method: 'GET', path: '/api/users/:id/teams', description: 'The teams a user belongs to', fields: [id()] },
+            {
+                method: 'POST', path: '/api/teams/:id/members', auth: 'user', description: 'Add a member (self, team owner or admin)',
+                fields: [id(), { name: 'user_id', in: 'body' }],
+            },
+            {
+                method: 'DELETE', path: '/api/teams/:id/members/:userId', auth: 'user', description: 'Remove a member (self, team owner or admin)',
+                fields: [id(), id('userId')],
+            },
+        ],
+    },
+    {
         group: 'Users',
         endpoints: [
-            { method: 'GET', path: '/api/users', description: 'List users', fields: [{ name: 'team_id', in: 'query' }] },
+            { method: 'GET', path: '/api/users', description: 'List users, optionally only members of a team', fields: [{ name: 'team_id', in: 'query' }] },
             { method: 'GET', path: '/api/users/:id', description: 'Get a user', fields: [id()] },
             {
                 method: 'POST', path: '/api/users', auth: 'admin', description: 'Create a user',
@@ -58,7 +73,6 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
                     { name: 'name', in: 'body' },
                     { name: 'email', in: 'body' },
                     { name: 'role', in: 'body', options: ['user', 'admin'] },
-                    { name: 'team_id', in: 'body' },
                 ],
             },
             {
@@ -67,7 +81,6 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
                     id(),
                     { name: 'name', in: 'body' },
                     { name: 'email', in: 'body' },
-                    { name: 'team_id', in: 'body' },
                     { name: 'role', in: 'body', options: ['user', 'admin'] },
                 ],
             },
@@ -79,7 +92,7 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
         endpoints: [
             { method: 'GET', path: '/api/categories', description: 'List categories' },
             { method: 'POST', path: '/api/categories', auth: 'admin', description: 'Create a category', fields: [{ name: 'name', in: 'body' }] },
-            { method: 'DELETE', path: '/api/categories/:id', auth: 'user', description: 'Delete a category (owner or admin)', fields: [id()] },
+            { method: 'DELETE', path: '/api/categories/:id', auth: 'admin', description: 'Delete a category', fields: [id()] },
         ],
     },
     {
@@ -99,7 +112,7 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
                 ],
             },
             {
-                method: 'PUT', path: '/api/skills/:id', auth: 'user', description: 'Update a skill (owner or admin)',
+                method: 'PUT', path: '/api/skills/:id', auth: 'admin', description: 'Update a skill',
                 fields: [
                     id(),
                     { name: 'name', in: 'body' },
@@ -107,7 +120,7 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
                     { name: 'tags', in: 'body', kind: 'tags', placeholder: 'tag1, tag2' },
                 ],
             },
-            { method: 'DELETE', path: '/api/skills/:id', auth: 'user', description: 'Delete a skill (owner or admin)', fields: [id()] },
+            { method: 'DELETE', path: '/api/skills/:id', auth: 'admin', description: 'Delete a skill', fields: [id()] },
         ],
     },
     {

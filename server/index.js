@@ -19,8 +19,8 @@ const ADMIN_EMAILS = new Set(
 const isAdminEmail = email => ADMIN_EMAILS.has(String(email || '').toLowerCase())
 const LEVEL_RANK = { beginner: 1, intermediate: 2, advanced: 3, expert: 4 }
 
-// Columns that are safe to send to clients. password_hash is never included.
-const USER_COLS = 'id, name, email, role, team_id, created_at, updated_at'
+// Columns that are safe to send to clients.
+const USER_COLS = 'id, name, email, role, created_at, updated_at'
 
 const app = express()
 app.use(cors({ origin: FRONTEND_ORIGIN }))
@@ -46,9 +46,13 @@ const signToken = user => jwt.sign(
     JWT_SECRET,
     { algorithm: 'HS256', expiresIn: TOKEN_TTL }
 )
-// password_hash is a legacy column from email login; strip it from any RETURNING * row
-const publicUser = ({ password_hash, ...rest }) => rest
-const canEdit = (user, row) => user.role === 'admin' || (row.owner_id !== undefined && row.owner_id === user.id)
+// Keeps only the USER_COLS fields, so a RETURNING * row never sends other columns to the client
+const PUBLIC_USER_FIELDS = USER_COLS.split(', ')
+const publicUser = row => Object.fromEntries(PUBLIC_USER_FIELDS.filter(f => f in row).map(f => [f, row[f]]))
+// Tables with an owner_id column. Their owner (or an admin) may edit a row; other tables are admin-only to edit.
+const OWNED_TABLES = new Set(['teams', 'projects'])
+const canEdit = (user, table, row) =>
+    user.role === 'admin' || (OWNED_TABLES.has(table) && row.owner_id === user.id)
 const likePattern = q => `%${String(q).replace(/[\\%_]/g, c => '\\' + c)}%`
 
 async function listAll(table) {
@@ -128,36 +132,38 @@ function getOne(table, label) {
     })
 }
 
-function createOwned(table) {
+// Any signed-in user may create. Rows in OWNED_TABLES are owned by their creator.
+function createRecord(table) {
     return [requireAuth, h(async (req, res) => {
         const data = editable(table, req.body)
         if (!data.name) return res.status(400).json({ error: 'name is required' })
-        const row = await insertRow(table, { id: newId(), owner_id: req.user.id, ...data })
+        const owner = OWNED_TABLES.has(table) ? { owner_id: req.user.id } : {}
+        const row = await insertRow(table, { id: newId(), ...owner, ...data })
         res.status(201).json(row)
     })]
 }
 
-function updateOwned(table, label) {
+function updateRecord(table, label) {
     return [requireAuth, h(async (req, res) => {
         const row = await getRow(table, req.params.id)
         if (!row) return res.status(404).json({ error: `${label} not found` })
-        if (!canEdit(req.user, row)) return res.status(403).json({ error: 'Forbidden' })
+        if (!canEdit(req.user, table, row)) return res.status(403).json({ error: 'Forbidden' })
         res.json(await updateRow(table, row.id, editable(table, req.body)))
     })]
 }
 
-function deleteOwned(table, label) {
+function deleteRecord(table, label) {
     return [requireAuth, h(async (req, res) => {
         const row = await getRow(table, req.params.id)
         if (!row) return res.status(404).json({ error: `${label} not found` })
-        if (!canEdit(req.user, row)) return res.status(403).json({ error: 'Forbidden' })
+        if (!canEdit(req.user, table, row)) return res.status(403).json({ error: 'Forbidden' })
         await pool.query(`DELETE FROM ${table} WHERE id = $1`, [row.id])
         res.json({ ok: true })
     })]
 }
 
 // Restricts a route to admins. Wraps a single handler or a handler chain from the helpers above:
-//   app.post('/api/categories', ...requireAdmin(createOwned('categories')))
+//   app.post('/api/categories', ...requireAdmin(createRecord('categories')))
 //   app.get('/api/teams/:id', requireAdmin(getOne('teams', 'Team')))
 // requireAuth always runs first; a requireAuth already in the chain is dropped so it doesn't run twice.
 function requireAdmin(handlers) {
@@ -323,14 +329,66 @@ async function githubSignIn(req, res, code, fetch) {
 
 app.get('/api/teams', h(async (req, res) => res.json(await listAll('teams'))))
 app.get('/api/teams/:id', getOne('teams', 'Team'))
-app.post('/api/teams', ...createOwned('teams'))
-app.delete('/api/teams/:id', ...deleteOwned('teams', 'Team'))
+app.post('/api/teams', ...createRecord('teams'))
+app.delete('/api/teams/:id', ...deleteRecord('teams', 'Team'))
+
+// ---------- team membership (user_teams) ----------
+
+app.get('/api/teams/:id/members', h(async (req, res) => {
+    const { rows } = await pool.query(
+        `SELECT ${USER_COLS.split(', ').map(c => 'u.' + c).join(', ')}
+         FROM users u JOIN user_teams ut ON ut.user_id = u.id
+         WHERE ut.team_id = $1 ORDER BY u.created_at, u.id`,
+        [req.params.id]
+    )
+    res.json(rows)
+}))
+
+app.get('/api/users/:id/teams', h(async (req, res) => {
+    const { rows } = await pool.query(
+        `SELECT t.* FROM teams t JOIN user_teams ut ON ut.team_id = t.id
+         WHERE ut.user_id = $1 ORDER BY t.created_at, t.id`,
+        [req.params.id]
+    )
+    res.json(rows)
+}))
+
+// Members can be added or removed by an admin, the team's owner (lead), or the user themselves.
+function membershipHandler(action) {
+    return [requireAuth, h(async (req, res) => {
+        const team = await getRow('teams', req.params.id)
+        if (!team) return res.status(404).json({ error: 'Team not found' })
+        const userId = action === 'add' ? req.body.user_id : req.params.userId
+        if (!userId) return res.status(400).json({ error: 'user_id required' })
+        if (userId !== req.user.id && !canEdit(req.user, 'teams', team)) {
+            return res.status(403).json({ error: 'Forbidden' })
+        }
+        if (action === 'add') {
+            await pool.query(
+                'INSERT INTO user_teams (user_id, team_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+                [userId, team.id]
+            )
+            return res.status(201).json({ user_id: userId, team_id: team.id })
+        }
+        const { rowCount } = await pool.query(
+            'DELETE FROM user_teams WHERE user_id = $1 AND team_id = $2',
+            [userId, team.id]
+        )
+        if (!rowCount) return res.status(404).json({ error: 'User is not a member of this team' })
+        res.json({ ok: true })
+    })]
+}
+
+app.post('/api/teams/:id/members', ...membershipHandler('add'))
+app.delete('/api/teams/:id/members/:userId', ...membershipHandler('remove'))
 
 // ---------- users ----------
 
 app.get('/api/users', h(async (req, res) => {
     const { rows } = await pool.query(
-        `SELECT ${USER_COLS} FROM users WHERE ($1::text IS NULL OR team_id = $1) ORDER BY created_at, id`,
+        `SELECT ${USER_COLS} FROM users
+         WHERE ($1::text IS NULL OR EXISTS (SELECT 1 FROM user_teams ut WHERE ut.user_id = users.id AND ut.team_id = $1))
+         ORDER BY created_at, id`,
         [req.query.team_id || null]
     )
     res.json(rows)
@@ -344,14 +402,13 @@ app.get('/api/users/:id', h(async (req, res) => {
 
 app.post('/api/users', requireAuth, h(async (req, res) => {
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Forbidden' })
-    const { name, email, role, team_id } = req.body
+    const { name, email, role } = req.body
     if (!email) return res.status(400).json({ error: 'email required' })
     const user = await insertRow('users', {
         id: newId(),
         name: name ?? null,
         email,
         role: role === 'admin' ? 'admin' : 'user',
-        team_id: team_id || null,
     })
     res.status(201).json(publicUser(user))
 }))
@@ -360,7 +417,7 @@ app.put('/api/users/:id', requireAuth, h(async (req, res) => {
     const isSelf = req.user.id === req.params.id
     if (!isSelf && req.user.role !== 'admin') return res.status(403).json({ error: 'Forbidden' })
 
-    const { name, email, team_id, role } = req.body
+    const { name, email, role } = req.body
     if (role !== undefined && req.user.role !== 'admin') {
         return res.status(403).json({ error: 'Only admins can change roles' })
     }
@@ -368,7 +425,6 @@ app.put('/api/users/:id', requireAuth, h(async (req, res) => {
     const changes = {}
     if (name !== undefined) changes.name = name
     if (email !== undefined) changes.email = email
-    if (team_id !== undefined) changes.team_id = team_id || null
     if (role !== undefined) changes.role = role === 'admin' ? 'admin' : 'user'
 
     const user = await updateRow('users', req.params.id, changes)
@@ -386,8 +442,8 @@ app.delete('/api/users/:id', requireAuth, h(async (req, res) => {
 // ---------- categories ----------
 
 app.get('/api/categories', h(async (req, res) => res.json(await listAll('categories'))))
-app.post('/api/categories', ...requireAdmin(createOwned('categories')))
-app.delete('/api/categories/:id', ...deleteOwned('categories', 'Category'))
+app.post('/api/categories', ...requireAdmin(createRecord('categories')))
+app.delete('/api/categories/:id', ...deleteRecord('categories', 'Category'))
 
 // ---------- skills ----------
 
@@ -409,17 +465,17 @@ app.get('/api/skills', h(async (req, res) => {
 }))
 
 app.get('/api/skills/:id', getOne('skills', 'Skill'))
-app.post('/api/skills', ...createOwned('skills'))
-app.put('/api/skills/:id', ...updateOwned('skills', 'Skill'))
-app.delete('/api/skills/:id', ...deleteOwned('skills', 'Skill'))
+app.post('/api/skills', ...createRecord('skills'))
+app.put('/api/skills/:id', ...updateRecord('skills', 'Skill'))
+app.delete('/api/skills/:id', ...deleteRecord('skills', 'Skill'))
 
 // ---------- projects ----------
 
 app.get('/api/projects', h(async (req, res) => res.json(await listAll('projects'))))
 app.get('/api/projects/:id', getOne('projects', 'Project'))
-app.post('/api/projects', ...createOwned('projects'))
-app.put('/api/projects/:id', ...updateOwned('projects', 'Project'))
-app.delete('/api/projects/:id', ...deleteOwned('projects', 'Project'))
+app.post('/api/projects', ...createRecord('projects'))
+app.put('/api/projects/:id', ...updateRecord('projects', 'Project'))
+app.delete('/api/projects/:id', ...deleteRecord('projects', 'Project'))
 
 // Matching: score each user against a project's required skills
 app.post('/api/projects/:id/match', h(async (req, res) => {
