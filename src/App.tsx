@@ -3,9 +3,27 @@ import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import MySkills from './pages/MySkills'
+import MyTeams from './pages/MyTeams'
+import TeamPage from './pages/TeamPage'
+import TeamCreate from './pages/TeamCreate'
+import ProjectCreate from './pages/ProjectCreate'
 import UseAPI from './pages/useAPI'
 import GitHubCallback from './pages/GitHubCallback'
 import { AuthProvider, useAuth } from './auth'
+
+// Who may see the API page. VITE_API_PAGE_ACCESS = 'all' | 'admin' overrides the default,
+// which is everyone in development (npm run dev, docker compose) and admins only in production builds.
+const API_PAGE_ACCESS = import.meta.env.VITE_API_PAGE_ACCESS ?? (import.meta.env.DEV ? 'all' : 'admin')
+const canSeeApiPage = (user: { role?: string } | null) => API_PAGE_ACCESS === 'all' || user?.role === 'admin'
+
+// Route guard: the API itself is unchanged, this only hides the tester page
+function ApiPage() {
+    const auth = useAuth()
+    if (!canSeeApiPage(auth.user)) {
+        return <p className="rounded border border-slate-200 bg-white p-6 text-slate-600 shadow-sm">The API page is only available to admins.</p>
+    }
+    return <UseAPI />
+}
 
 export default function App() {
     function Header() {
@@ -17,7 +35,8 @@ export default function App() {
                 {[
                     ['/', 'Home'],
                     ['/my-skills', 'Skills'],
-                    ['/use_api', 'API'],
+                    ...(auth.user ? [['/my-team', 'My teams']] : []),
+                    ...(canSeeApiPage(auth.user) ? [['/use_api', 'API']] : []),
                 ].map(([to, label]) => (
                     <NavLink
                         key={to}
@@ -97,7 +116,12 @@ export default function App() {
                             <Route path="/" element={<Home />} />
                             <Route path="/login" element={<Login />} />
                             <Route path="/my-skills" element={<MySkills />} />
-                            <Route path="/use_api" element={<UseAPI />} />
+                            <Route path="/my-team" element={<MyTeams />} />
+                            {/* Static segments outrank :teamName, so "create" never reaches TeamPage (the server also blocks it as a team name) */}
+                            <Route path="/my-team/create" element={<TeamCreate />} />
+                            <Route path="/my-team/:teamName" element={<TeamPage />} />
+                            <Route path="/project/create" element={<ProjectCreate />} />
+                            <Route path="/use_api" element={<ApiPage />} />
                             <Route path="/auth/github/callback" element={<GitHubCallback />} />
                         </Routes>
                     </main>

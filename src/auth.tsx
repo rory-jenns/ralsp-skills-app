@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import axios from 'axios'
 
-type User = { id: string; name: string; email: string; role?: string } | null
+type User = { id: string; name: string; role?: string } | null
 
 type AuthContextType = {
     user: User

@@ -17,4 +17,5 @@ pnpm-debug.log*
 .vscode/.history
 .secrets
 CLAUDE.md
+tasks.md
 
