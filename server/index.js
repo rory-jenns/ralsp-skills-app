@@ -1,7 +1,6 @@
 require('dotenv').config()
 const express = require('express')
 const cors = require('cors')
-const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
 const { pool, initSchema, newId } = require('./db')
 
@@ -13,10 +12,15 @@ if (!JWT_SECRET) {
 
 const PORT = process.env.PORT || 4000
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
+// Users who sign in with one of these emails are made admins. Comma-separated, case-insensitive.
+const ADMIN_EMAILS = new Set(
+    (process.env.ADMIN_EMAIL || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean)
+)
+const isAdminEmail = email => ADMIN_EMAILS.has(String(email || '').toLowerCase())
 const LEVEL_RANK = { beginner: 1, intermediate: 2, advanced: 3, expert: 4 }
 
-// Columns that are safe to send to clients. password_hash is never included.
-const USER_COLS = 'id, name, email, role, team_id, created_at, updated_at'
+// Columns that are safe to send to clients.
+const USER_COLS = 'id, name, email, role, created_at, updated_at'
 
 const app = express()
 app.use(cors({ origin: FRONTEND_ORIGIN }))
@@ -36,9 +40,19 @@ app.use('/api', requireAppAccess)
 // Wraps async handlers so errors reach the error handler (Express 4 doesn't do this itself)
 const h = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
 
-const signToken = user => jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET)
-const publicUser = ({ password_hash, ...rest }) => rest
-const canEdit = (user, row) => user.role === 'admin' || row.owner_id === user.id
+const TOKEN_TTL = '24h'
+const signToken = user => jwt.sign(
+    { id: user.id, email: user.email, role: user.role },
+    JWT_SECRET,
+    { algorithm: 'HS256', expiresIn: TOKEN_TTL }
+)
+// Keeps only the USER_COLS fields, so a RETURNING * row never sends other columns to the client
+const PUBLIC_USER_FIELDS = USER_COLS.split(', ')
+const publicUser = row => Object.fromEntries(PUBLIC_USER_FIELDS.filter(f => f in row).map(f => [f, row[f]]))
+// Tables with an owner_id column. Their owner (or an admin) may edit a row; other tables are admin-only to edit.
+const OWNED_TABLES = new Set(['teams', 'projects'])
+const canEdit = (user, table, row) =>
+    user.role === 'admin' || (OWNED_TABLES.has(table) && row.owner_id === user.id)
 const likePattern = q => `%${String(q).replace(/[\\%_]/g, c => '\\' + c)}%`
 
 async function listAll(table) {
@@ -95,7 +109,8 @@ async function requireAuth(req, res, next) {
     if (scheme !== 'Bearer' || !token) return res.status(401).json({ error: 'Missing token' })
     let payload
     try {
-        payload = jwt.verify(token, JWT_SECRET)
+        // maxAge also rejects older tokens that were issued without an exp claim
+        payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'], maxAge: TOKEN_TTL })
     } catch {
         return res.status(401).json({ error: 'Invalid token' })
     }
@@ -117,61 +132,52 @@ function getOne(table, label) {
     })
 }
 
-function createOwned(table) {
+// Any signed-in user may create. Rows in OWNED_TABLES are owned by their creator.
+function createRecord(table) {
     return [requireAuth, h(async (req, res) => {
         const data = editable(table, req.body)
         if (!data.name) return res.status(400).json({ error: 'name is required' })
-        const row = await insertRow(table, { id: newId(), owner_id: req.user.id, ...data })
+        const owner = OWNED_TABLES.has(table) ? { owner_id: req.user.id } : {}
+        const row = await insertRow(table, { id: newId(), ...owner, ...data })
         res.status(201).json(row)
     })]
 }
 
-function updateOwned(table, label) {
+function updateRecord(table, label) {
     return [requireAuth, h(async (req, res) => {
         const row = await getRow(table, req.params.id)
         if (!row) return res.status(404).json({ error: `${label} not found` })
-        if (!canEdit(req.user, row)) return res.status(403).json({ error: 'Forbidden' })
+        if (!canEdit(req.user, table, row)) return res.status(403).json({ error: 'Forbidden' })
         res.json(await updateRow(table, row.id, editable(table, req.body)))
     })]
 }
 
-function deleteOwned(table, label) {
+function deleteRecord(table, label) {
     return [requireAuth, h(async (req, res) => {
         const row = await getRow(table, req.params.id)
         if (!row) return res.status(404).json({ error: `${label} not found` })
-        if (!canEdit(req.user, row)) return res.status(403).json({ error: 'Forbidden' })
+        if (!canEdit(req.user, table, row)) return res.status(403).json({ error: 'Forbidden' })
         await pool.query(`DELETE FROM ${table} WHERE id = $1`, [row.id])
         res.json({ ok: true })
     })]
 }
 
+// Restricts a route to admins. Wraps a single handler or a handler chain from the helpers above:
+//   app.post('/api/categories', ...requireAdmin(createRecord('categories')))
+//   app.get('/api/teams/:id', requireAdmin(getOne('teams', 'Team')))
+// requireAuth always runs first; a requireAuth already in the chain is dropped so it doesn't run twice.
+function requireAdmin(handlers) {
+    const rest = [handlers].flat().filter(fn => fn !== requireAuth)
+    const adminOnly = (req, res, next) => {
+        if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin only' })
+        next()
+    }
+    return [requireAuth, adminOnly, ...rest]
+}
+
 // ---------- auth ----------
 
-app.post('/api/auth/register', h(async (req, res) => {
-    const { name, email, password, team_id } = req.body
-    if (!email || !password) return res.status(400).json({ error: 'email and password required' })
-    const exists = await pool.query('SELECT 1 FROM users WHERE email = $1', [email])
-    if (exists.rowCount) return res.status(409).json({ error: 'User exists' })
-    const user = await insertRow('users', {
-        id: newId(),
-        name: name ?? null,
-        email,
-        team_id: team_id || null,
-        password_hash: bcrypt.hashSync(password, 10),
-        role: 'user',
-    })
-    res.status(201).json({ user: publicUser(user), token: signToken(user) })
-}))
-
-app.post('/api/auth/login', h(async (req, res) => {
-    const { email, password } = req.body
-    const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [email])
-    const user = rows[0]
-    if (!user || !user.password_hash || !bcrypt.compareSync(password || '', user.password_hash)) {
-        return res.status(401).json({ error: 'Invalid credentials' })
-    }
-    res.json({ token: signToken(user), user: publicUser(user) })
-}))
+// GitHub SSO is the only way to sign in. Email/password login and registration have been removed.
 
 app.get('/api/auth/me', requireAuth, (req, res) => {
     res.json(req.user)
@@ -186,9 +192,41 @@ app.post('/api/auth/github', h(async (req, res) => {
     const { code } = req.body
     if (!code) return res.status(400).json({ error: 'code required' })
     if (!GITHUB_CLIENT_ID || !GITHUB_CLIENT_SECRET) {
-        return res.status(500).json({ error: 'GitHub login is not configured' })
+        const missing = [!GITHUB_CLIENT_ID && 'GITHUB_CLIENT_ID', !GITHUB_CLIENT_SECRET && 'GITHUB_CLIENT_SECRET'].filter(Boolean)
+        return res.status(500).json({
+            error: 'GitHub login is not configured',
+            stage: 'config',
+            detail: `Missing on the API server: ${missing.join(', ')}`,
+        })
     }
 
+    // Node's fetch throws a bare "fetch failed" on network errors; the real reason is in err.cause
+    const fetch = async (url, opts) => {
+        try {
+            return await globalThis.fetch(url, { ...opts, signal: AbortSignal.timeout(10000) })
+        } catch (err) {
+            const cause = err.cause?.code || err.cause?.message || err.name || err.message
+            const e = new Error(`Could not reach ${new URL(url).host}: ${cause}`)
+            e.githubNetwork = true
+            throw e
+        }
+    }
+
+    try {
+        return await githubSignIn(req, res, code, fetch)
+    } catch (err) {
+        if (err.githubNetwork) {
+            console.warn('GitHub request failed:', err.message)
+            return res.status(502).json({ error: 'Could not contact GitHub', stage: 'network', detail: err.message })
+        }
+        if (PG_ERRORS[err.code] || process.env.NODE_ENV === 'production') throw err
+        // Development only: surface the exception instead of a bare "Server error"
+        console.error('GitHub sign-in error:', err)
+        return res.status(500).json({ error: 'GitHub sign-in error', stage: 'server', detail: err.message })
+    }
+}))
+
+async function githubSignIn(req, res, code, fetch) {
     // 1. Exchange the one-time code for a GitHub access token
     const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
         method: 'POST',
@@ -199,8 +237,19 @@ app.post('/api/auth/github', h(async (req, res) => {
             code,
         }),
     })
-    const { access_token } = await tokenRes.json()
-    if (!access_token) return res.status(401).json({ error: 'GitHub login failed' })
+    const tokenBody = await tokenRes.json().catch(() => ({}))
+    // GitHub reports a bad code, redirect_uri or client secret as HTTP 200 with an `error` field
+    if (!tokenRes.ok || !tokenBody.access_token) {
+        const detail = tokenBody.error_description || tokenBody.error || `HTTP ${tokenRes.status}`
+        console.warn('GitHub token exchange failed:', tokenRes.status, tokenBody.error, tokenBody.error_description)
+        return res.status(401).json({
+            error: 'GitHub login failed',
+            stage: 'token_exchange',
+            github_error: tokenBody.error || null,
+            detail,
+        })
+    }
+    const { access_token } = tokenBody
 
     const ghHeaders = {
         Authorization: `Bearer ${access_token}`,
@@ -208,15 +257,42 @@ app.post('/api/auth/github', h(async (req, res) => {
         'User-Agent': 'your-app-name', // GitHub requires a User-Agent
     }
 
+    // Calls the GitHub API and keeps the status, so failures can be reported back
+    const ghGet = async url => {
+        const r = await fetch(url, { headers: ghHeaders })
+        return { ok: r.ok, status: r.status, body: await r.json().catch(() => ({})) }
+    }
+    const ghFailure = (res, stage, r) => {
+        console.warn(`GitHub ${stage} failed:`, r.status, r.body?.message)
+        return res.status(502).json({
+            error: `GitHub ${stage.replace('_', ' ')} failed`,
+            stage,
+            github_status: r.status,
+            detail: r.body?.message || `HTTP ${r.status}`,
+        })
+    }
+
     // 2. Fetch the GitHub profile and emails
-    const [profile, emails] = await Promise.all([
-        fetch('https://api.github.com/user', { headers: ghHeaders }).then(r => r.json()),
-        fetch('https://api.github.com/user/emails', { headers: ghHeaders }).then(r => r.json()),
+    const [profileRes, emailsRes] = await Promise.all([
+        ghGet('https://api.github.com/user'),
+        ghGet('https://api.github.com/user/emails'),
     ])
-    if (!profile.id) return res.status(401).json({ error: 'GitHub profile fetch failed' })
+    if (!profileRes.ok || !profileRes.body.id) return ghFailure(res, 'profile_fetch', profileRes)
+    // A 403/404 here usually means the user:email scope wasn't granted
+    if (!emailsRes.ok || !Array.isArray(emailsRes.body)) return ghFailure(res, 'email_fetch', emailsRes)
+    const profile = profileRes.body
+    const emails = emailsRes.body
 
     const email = emails.find(e => e.primary && e.verified)?.email
-    if (!email) return res.status(400).json({ error: 'GitHub account has no verified email' })
+    if (!email) {
+        return res.status(400).json({
+            error: 'GitHub account has no verified email',
+            stage: 'email_check',
+            detail: emails.length
+                ? 'Your primary GitHub email is not verified. Verify it at github.com/settings/emails.'
+                : 'GitHub returned no email addresses for this account.',
+        })
+    }
 
     const githubId = String(profile.id)
 
@@ -232,15 +308,20 @@ app.post('/api/auth/github', h(async (req, res) => {
                 id: newId(),
                 name: profile.name || profile.login,
                 email,
-                role: 'user',
+                role: isAdminEmail(email) ? 'admin' : 'user',
                 github_id: githubId,
             })
         }
     }
 
-    // 4. Issue the same JWT as the password login
+    // Promote existing users whose email is listed in ADMIN_EMAIL. Never demotes.
+    if (user.role !== 'admin' && isAdminEmail(user.email)) {
+        user = await updateRow('users', user.id, { role: 'admin' })
+    }
+
+    // 4. Issue the app's JWT
     res.json({ token: signToken(user), user: publicUser(user) })
-}))
+}
 
 
 
@@ -248,14 +329,66 @@ app.post('/api/auth/github', h(async (req, res) => {
 
 app.get('/api/teams', h(async (req, res) => res.json(await listAll('teams'))))
 app.get('/api/teams/:id', getOne('teams', 'Team'))
-app.post('/api/teams', ...createOwned('teams'))
-app.delete('/api/teams/:id', ...deleteOwned('teams', 'Team'))
+app.post('/api/teams', ...createRecord('teams'))
+app.delete('/api/teams/:id', ...deleteRecord('teams', 'Team'))
+
+// ---------- team membership (user_teams) ----------
+
+app.get('/api/teams/:id/members', h(async (req, res) => {
+    const { rows } = await pool.query(
+        `SELECT ${USER_COLS.split(', ').map(c => 'u.' + c).join(', ')}
+         FROM users u JOIN user_teams ut ON ut.user_id = u.id
+         WHERE ut.team_id = $1 ORDER BY u.created_at, u.id`,
+        [req.params.id]
+    )
+    res.json(rows)
+}))
+
+app.get('/api/users/:id/teams', h(async (req, res) => {
+    const { rows } = await pool.query(
+        `SELECT t.* FROM teams t JOIN user_teams ut ON ut.team_id = t.id
+         WHERE ut.user_id = $1 ORDER BY t.created_at, t.id`,
+        [req.params.id]
+    )
+    res.json(rows)
+}))
+
+// Members can be added or removed by an admin, the team's owner (lead), or the user themselves.
+function membershipHandler(action) {
+    return [requireAuth, h(async (req, res) => {
+        const team = await getRow('teams', req.params.id)
+        if (!team) return res.status(404).json({ error: 'Team not found' })
+        const userId = action === 'add' ? req.body.user_id : req.params.userId
+        if (!userId) return res.status(400).json({ error: 'user_id required' })
+        if (userId !== req.user.id && !canEdit(req.user, 'teams', team)) {
+            return res.status(403).json({ error: 'Forbidden' })
+        }
+        if (action === 'add') {
+            await pool.query(
+                'INSERT INTO user_teams (user_id, team_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+                [userId, team.id]
+            )
+            return res.status(201).json({ user_id: userId, team_id: team.id })
+        }
+        const { rowCount } = await pool.query(
+            'DELETE FROM user_teams WHERE user_id = $1 AND team_id = $2',
+            [userId, team.id]
+        )
+        if (!rowCount) return res.status(404).json({ error: 'User is not a member of this team' })
+        res.json({ ok: true })
+    })]
+}
+
+app.post('/api/teams/:id/members', ...membershipHandler('add'))
+app.delete('/api/teams/:id/members/:userId', ...membershipHandler('remove'))
 
 // ---------- users ----------
 
 app.get('/api/users', h(async (req, res) => {
     const { rows } = await pool.query(
-        `SELECT ${USER_COLS} FROM users WHERE ($1::text IS NULL OR team_id = $1) ORDER BY created_at, id`,
+        `SELECT ${USER_COLS} FROM users
+         WHERE ($1::text IS NULL OR EXISTS (SELECT 1 FROM user_teams ut WHERE ut.user_id = users.id AND ut.team_id = $1))
+         ORDER BY created_at, id`,
         [req.query.team_id || null]
     )
     res.json(rows)
@@ -269,15 +402,13 @@ app.get('/api/users/:id', h(async (req, res) => {
 
 app.post('/api/users', requireAuth, h(async (req, res) => {
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Forbidden' })
-    const { name, email, password, role, team_id } = req.body
+    const { name, email, role } = req.body
     if (!email) return res.status(400).json({ error: 'email required' })
     const user = await insertRow('users', {
         id: newId(),
         name: name ?? null,
         email,
         role: role === 'admin' ? 'admin' : 'user',
-        team_id: team_id || null,
-        password_hash: password ? bcrypt.hashSync(password, 10) : null,
     })
     res.status(201).json(publicUser(user))
 }))
@@ -286,7 +417,7 @@ app.put('/api/users/:id', requireAuth, h(async (req, res) => {
     const isSelf = req.user.id === req.params.id
     if (!isSelf && req.user.role !== 'admin') return res.status(403).json({ error: 'Forbidden' })
 
-    const { name, email, team_id, password, role } = req.body
+    const { name, email, role } = req.body
     if (role !== undefined && req.user.role !== 'admin') {
         return res.status(403).json({ error: 'Only admins can change roles' })
     }
@@ -294,9 +425,7 @@ app.put('/api/users/:id', requireAuth, h(async (req, res) => {
     const changes = {}
     if (name !== undefined) changes.name = name
     if (email !== undefined) changes.email = email
-    if (team_id !== undefined) changes.team_id = team_id || null
     if (role !== undefined) changes.role = role === 'admin' ? 'admin' : 'user'
-    if (password) changes.password_hash = bcrypt.hashSync(password, 10)
 
     const user = await updateRow('users', req.params.id, changes)
     if (!user) return res.status(404).json({ error: 'User not found' })
@@ -313,8 +442,8 @@ app.delete('/api/users/:id', requireAuth, h(async (req, res) => {
 // ---------- categories ----------
 
 app.get('/api/categories', h(async (req, res) => res.json(await listAll('categories'))))
-app.post('/api/categories', ...createOwned('categories'))
-app.delete('/api/categories/:id', ...deleteOwned('categories', 'Category'))
+app.post('/api/categories', ...requireAdmin(createRecord('categories')))
+app.delete('/api/categories/:id', ...deleteRecord('categories', 'Category'))
 
 // ---------- skills ----------
 
@@ -336,17 +465,17 @@ app.get('/api/skills', h(async (req, res) => {
 }))
 
 app.get('/api/skills/:id', getOne('skills', 'Skill'))
-app.post('/api/skills', ...createOwned('skills'))
-app.put('/api/skills/:id', ...updateOwned('skills', 'Skill'))
-app.delete('/api/skills/:id', ...deleteOwned('skills', 'Skill'))
+app.post('/api/skills', ...createRecord('skills'))
+app.put('/api/skills/:id', ...updateRecord('skills', 'Skill'))
+app.delete('/api/skills/:id', ...deleteRecord('skills', 'Skill'))
 
 // ---------- projects ----------
 
 app.get('/api/projects', h(async (req, res) => res.json(await listAll('projects'))))
 app.get('/api/projects/:id', getOne('projects', 'Project'))
-app.post('/api/projects', ...createOwned('projects'))
-app.put('/api/projects/:id', ...updateOwned('projects', 'Project'))
-app.delete('/api/projects/:id', ...deleteOwned('projects', 'Project'))
+app.post('/api/projects', ...createRecord('projects'))
+app.put('/api/projects/:id', ...updateRecord('projects', 'Project'))
+app.delete('/api/projects/:id', ...deleteRecord('projects', 'Project'))
 
 // Matching: score each user against a project's required skills
 app.post('/api/projects/:id/match', h(async (req, res) => {

@@ -5,7 +5,6 @@
 require('dotenv').config()
 const fs = require('fs')
 const path = require('path')
-const bcrypt = require('bcryptjs')
 const { pool, initSchema } = require('./db')
 
 const LEVELS = new Set(['beginner', 'intermediate', 'advanced', 'expert'])
@@ -59,15 +58,11 @@ async function main() {
         await client.query('BEGIN')
 
         for (const u of users) {
-            if (!u.password_hash) {
-                warn(`user ${u.email || u.id} has no password; they cannot log in until one is set`)
-            }
             add('users', await insert(client, 'users', {
                 id: u.id,
                 name: u.name ?? null,
                 email: u.email,
                 role: u.role === 'admin' ? 'admin' : 'user',
-                password_hash: u.password_hash || null,
                 team_id: fk(u.team_id, teamIds, `user ${u.id} team`),
                 created_at: u.created_at || now(),
                 updated_at: u.updated_at || u.created_at || now(),
@@ -136,16 +131,6 @@ async function main() {
                 created_at: p.created_at || now(),
                 updated_at: p.updated_at || p.created_at || now(),
             }))
-        }
-
-        // Optional: set the first admin's password explicitly
-        if (process.env.ADMIN_PASSWORD) {
-            await client.query(
-                `UPDATE users SET password_hash = $1, updated_at = now()
-                 WHERE id = (SELECT id FROM users WHERE role = 'admin' ORDER BY created_at LIMIT 1)`,
-                [bcrypt.hashSync(process.env.ADMIN_PASSWORD, 10)]
-            )
-            console.log('Set password for the first admin from ADMIN_PASSWORD')
         }
 
         await client.query('COMMIT')

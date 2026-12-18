@@ -30,7 +30,14 @@ export default function GitHubCallback() {
                 completeLogin(r.data.token)
                 navigate('/', { replace: true })
             })
-            .catch(() => navigate('/login?error=auth', { replace: true }))
+            .catch((err) => {
+                const data = err?.response?.data
+                const status = err?.response?.status
+                const detail = data
+                    ? [data.error, data.detail].filter(Boolean).join(': ') + (status ? ` (HTTP ${status})` : '')
+                    : err?.message || 'No response from the server'
+                navigate('/login?error=auth', { replace: true, state: { detail } })
+            })
     }, [params, navigate, completeLogin])
 
     return <p>Signing you in…</p>

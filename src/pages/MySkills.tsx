@@ -14,6 +14,13 @@ export default function MySkills() {
     const auth = useAuth()
     const [userSkills, setUserSkills] = useState<any[]>([])
     const [skills, setSkills] = useState<any[]>([])
+    const [categories, setCategories] = useState<any[]>([])
+    const [newSkillName, setNewSkillName] = useState('')
+    const [newSkillCategory, setNewSkillCategory] = useState('')
+    const [creating, setCreating] = useState(false)
+    const [newCategoryName, setNewCategoryName] = useState('')
+    const [creatingCategory, setCreatingCategory] = useState(false)
+    const isAdmin = auth.user?.role === 'admin'
     const [ignoredIds, setIgnoredIds] = useState<string[]>([])
     const [columnOrder, setColumnOrder] = useState<Column[]>(DEFAULT_ORDER)
     const [dragSkillId, setDragSkillId] = useState<string | null>(null)
@@ -29,10 +36,12 @@ export default function MySkills() {
             axios.get(`/api/users/${auth.user.id}/skills`),
             axios.get('/api/skills'),
             axios.get(`/api/users/${auth.user.id}/ignored-skills`),
-        ]).then(([userSkillsRes, skillsRes, ignoredRes]) => {
+            axios.get('/api/categories'),
+        ]).then(([userSkillsRes, skillsRes, ignoredRes, categoriesRes]) => {
             setUserSkills(userSkillsRes.data)
             setSkills(skillsRes.data)
             setIgnoredIds(ignoredRes.data)
+            setCategories(categoriesRes.data)
         }).catch(() => {
             showResult('Failed to load skills.', 'error')
         })
@@ -102,6 +111,51 @@ export default function MySkills() {
             showResult(`Added ${skillName(skillId)} at ${level}.`, 'success')
         } catch (error: any) {
             showResult(error.response?.data?.error || 'Failed to add skill.', 'error')
+        }
+    }
+
+    // Create a brand-new skill; it lands in Unregistered
+    const createSkill = async (e: React.FormEvent) => {
+        e.preventDefault()
+        const name = newSkillName.trim().replace(/\s+/g, ' ')
+        if (!name || !newSkillCategory) return
+        if (skills.some(s => s.name?.toLowerCase() === name.toLowerCase())) {
+            showResult(`"${name}" already exists.`, 'error')
+            return
+        }
+        setCreating(true)
+        try {
+            const res = await axios.post('/api/skills', { name, category_id: newSkillCategory })
+            setSkills(prev => [...prev, res.data])
+            setNewSkillName('')
+            showResult(`Created ${res.data.name}. Drag it into a level to add it.`, 'success')
+        } catch (error: any) {
+            showResult(error.response?.data?.error || 'Failed to create skill.', 'error')
+        } finally {
+            setCreating(false)
+        }
+    }
+
+    // Admin only: create a category, then select it in the skill form
+    const createCategory = async (e: React.FormEvent) => {
+        e.preventDefault()
+        const name = newCategoryName.trim().replace(/\s+/g, ' ')
+        if (!name) return
+        if (categories.some(c => c.name?.toLowerCase() === name.toLowerCase())) {
+            showResult(`Category "${name}" already exists.`, 'error')
+            return
+        }
+        setCreatingCategory(true)
+        try {
+            const res = await axios.post('/api/categories', { name })
+            setCategories(prev => [...prev, res.data])
+            setNewSkillCategory(res.data.id)
+            setNewCategoryName('')
+            showResult(`Created category ${res.data.name}.`, 'success')
+        } catch (error: any) {
+            showResult(error.response?.data?.error || 'Failed to create category.', 'error')
+        } finally {
+            setCreatingCategory(false)
         }
     }
 
@@ -350,6 +404,65 @@ export default function MySkills() {
                 </div>
                 {message && <div className="mt-4"><Alert type={messageType ?? 'info'} message={message} /></div>}
             </div>
+
+            <form
+                onSubmit={createSkill}
+                className="flex flex-col gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center"
+            >
+                <span className="shrink-0 font-semibold">Create a skill</span>
+                <input
+                    type="text"
+                    value={newSkillName}
+                    onChange={e => setNewSkillName(e.target.value)}
+                    placeholder="Skill name, e.g. Machine learning"
+                    aria-label="Skill name"
+                    className="flex-1 rounded border border-slate-300 px-3 py-2"
+                />
+                <select
+                    value={newSkillCategory}
+                    onChange={e => setNewSkillCategory(e.target.value)}
+                    aria-label="Category"
+                    className="rounded border border-slate-300 px-3 py-2 md:w-56"
+                >
+                    <option value="" disabled>Select a category</option>
+                    {categories.map(c => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                </select>
+                <button
+                    type="submit"
+                    disabled={creating || !newSkillName.trim() || !newSkillCategory}
+                    className="shrink-0 rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    {creating ? 'Creating…' : 'Create'}
+                </button>
+            </form>
+
+            {isAdmin && (
+                <form
+                    onSubmit={createCategory}
+                    className="flex flex-col gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center"
+                >
+                    <span className="shrink-0 font-semibold">
+                        Create a category <span className="text-xs font-normal uppercase tracking-wide text-slate-500">admin</span>
+                    </span>
+                    <input
+                        type="text"
+                        value={newCategoryName}
+                        onChange={e => setNewCategoryName(e.target.value)}
+                        placeholder="Category name, e.g. Data science"
+                        aria-label="Category name"
+                        className="flex-1 rounded border border-slate-300 px-3 py-2"
+                    />
+                    <button
+                        type="submit"
+                        disabled={creatingCategory || !newCategoryName.trim()}
+                        className="shrink-0 rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        {creatingCategory ? 'Creating…' : 'Create'}
+                    </button>
+                </form>
+            )}
 
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
                 {columnOrder.map(column => (

@@ -1,36 +1,33 @@
-import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import GitHubSignInButton from '../components/GitHubSignInButton'
 
-export default function Login() {
-    const [email, setEmail] = useState('')
-    const [password, setPassword] = useState('')
-    const [error, setError] = useState<string | null>(null)
-    const auth = useAuth()
-    const navigate = useNavigate()
+const ERRORS: Record<string, string> = {
+    state: 'Sign-in could not be verified. Please try again.',
+    auth: 'GitHub sign-in failed. Please try again.',
+}
 
-    async function submit(e: React.FormEvent) {
-        e.preventDefault()
-        try {
-            await auth.login(email, password)
-            navigate('/')
-        } catch (err: any) {
-            setError(err?.response?.data?.error || 'Login failed')
-        }
-    }
+export default function Login() {
+    const auth = useAuth()
+    const [params] = useSearchParams()
+    const errorCode = params.get('error')
+    const error = errorCode ? ERRORS[errorCode] || 'Sign-in failed. Please try again.' : null
+    // Set by GitHubCallback from the server's response; passed in router state, not the URL
+    const detail = (useLocation().state as { detail?: string } | null)?.detail
 
     return (
-        <div className="max-w-md mx-auto mt-8">
-            <h2 className="text-2xl font-semibold mb-4">Sign in</h2>
-            <form onSubmit={submit} className="space-y-4">
-                {error && <div className="text-red-600">{error}</div>}
-                <input className="w-full p-2 border rounded" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} />
-                <input className="w-full p-2 border rounded" type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} />
-                <div className="flex gap-2">
-                    <button className="px-4 py-2 bg-slate-900 text-white rounded">Sign in</button>
+        <div className="max-w-md mx-auto mt-8 space-y-4">
+            <h2 className="text-2xl font-semibold">Sign in</h2>
+            {error && (
+                <div className="text-red-600">
+                    {error}
+                    {detail && <div className="mt-1 text-sm text-red-700 font-mono break-words">{detail}</div>}
                 </div>
-            </form>
+            )}
+            <p className="text-sm text-slate-600">
+                Sign in with your GitHub account. An account is created automatically the first time you sign in.
+            </p>
             <div className="flex gap-2 items-center">
                 <GitHubSignInButton onClick={auth.login} />
             </div>
