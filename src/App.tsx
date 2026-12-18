@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import MySkills from './pages/MySkills'
+import UseAPI from './pages/useAPI'
 import GitHubCallback from './pages/GitHubCallback'
 import { AuthProvider, useAuth } from './auth'
 
@@ -16,6 +17,7 @@ export default function App() {
                 {[
                     ['/', 'Home'],
                     ['/my-skills', 'Skills'],
+                    ['/use_api', 'API'],
                 ].map(([to, label]) => (
                     <NavLink
                         key={to}
@@ -95,6 +97,7 @@ export default function App() {
                             <Route path="/" element={<Home />} />
                             <Route path="/login" element={<Login />} />
                             <Route path="/my-skills" element={<MySkills />} />
+                            <Route path="/use_api" element={<UseAPI />} />
                             <Route path="/auth/github/callback" element={<GitHubCallback />} />
                         </Routes>
                     </main>

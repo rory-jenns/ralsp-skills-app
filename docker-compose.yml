@@ -30,6 +30,7 @@ services:
       FRONTEND_ORIGIN: http://localhost:8080
       DATABASE_URL: postgres://skills:${POSTGRES_PASSWORD}@db:5432/skills
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
     volumes:

@@ -12,6 +12,11 @@ if (!JWT_SECRET) {
 
 const PORT = process.env.PORT || 4000
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
+// Users who sign in with one of these emails are made admins. Comma-separated, case-insensitive.
+const ADMIN_EMAILS = new Set(
+    (process.env.ADMIN_EMAIL || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean)
+)
+const isAdminEmail = email => ADMIN_EMAILS.has(String(email || '').toLowerCase())
 const LEVEL_RANK = { beginner: 1, intermediate: 2, advanced: 3, expert: 4 }
 
 // Columns that are safe to send to clients. password_hash is never included.
@@ -43,7 +48,7 @@ const signToken = user => jwt.sign(
 )
 // password_hash is a legacy column from email login; strip it from any RETURNING * row
 const publicUser = ({ password_hash, ...rest }) => rest
-const canEdit = (user, row) => user.role === 'admin' || row.owner_id === user.id
+const canEdit = (user, row) => user.role === 'admin' || (row.owner_id !== undefined && row.owner_id === user.id)
 const likePattern = q => `%${String(q).replace(/[\\%_]/g, c => '\\' + c)}%`
 
 async function listAll(table) {
@@ -297,10 +302,15 @@ async function githubSignIn(req, res, code, fetch) {
                 id: newId(),
                 name: profile.name || profile.login,
                 email,
-                role: 'user',
+                role: isAdminEmail(email) ? 'admin' : 'user',
                 github_id: githubId,
             })
         }
+    }
+
+    // Promote existing users whose email is listed in ADMIN_EMAIL. Never demotes.
+    if (user.role !== 'admin' && isAdminEmail(user.email)) {
+        user = await updateRow('users', user.id, { role: 'admin' })
     }
 
     // 4. Issue the app's JWT
@@ -376,7 +386,7 @@ app.delete('/api/users/:id', requireAuth, h(async (req, res) => {
 // ---------- categories ----------
 
 app.get('/api/categories', h(async (req, res) => res.json(await listAll('categories'))))
-app.post('/api/categories', ...createOwned('categories'))
+app.post('/api/categories', ...requireAdmin(createOwned('categories')))
 app.delete('/api/categories/:id', ...deleteOwned('categories', 'Category'))
 
 // ---------- skills ----------
