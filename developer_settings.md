@@ -5,8 +5,9 @@ Environment variables and development flags used by the app.
 **Where values come from**
 - **Docker** (`docker compose up`): Compose reads the repo-root `.env` and passes values into each
   container, as wired in `docker-compose.yml`. Some values are fixed in that file (noted below).
-- **Local** (`npm run dev:all`): the API loads `.env` from the directory it is started in (the repo root
-  for `npm run dev:api`) through `dotenv`. Vite loads `VITE_*` variables from `.env` files in the repo root.
+- **Local** (run each project separately: `npm run dev` in `server/` and in `client/`): the API loads `.env`
+  from the directory it is started in (`server/`) through `dotenv`. Vite loads `VITE_*` variables from
+  `.env` files in `client/`.
 - `.env` is gitignored. Never commit secrets.
 
 > `VITE_*` variables are compiled into the browser bundle, so anyone can read them. Never put a secret in one.

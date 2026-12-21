@@ -40,7 +40,7 @@ services:
 
   web:
     build:
-      context: .
+      context: ./client
       target: dev
     ports:
       - "8080:8080"
@@ -50,7 +50,7 @@ services:
       VITE_GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
       VITE_USE_POLLING: "true"
     volumes:
-      - ./:/app
+      - ./client:/app
       - web_node_modules:/app/node_modules
     depends_on:
       - api
