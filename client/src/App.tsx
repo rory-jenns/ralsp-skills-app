@@ -8,6 +8,8 @@ import MyTeams from './pages/MyTeams'
 import TeamPage from './pages/TeamPage'
 import TeamCreate from './pages/TeamCreate'
 import ProjectCreate from './pages/ProjectCreate'
+import ProjectPage from './pages/ProjectPage'
+import UserProfile from './pages/UserProfile'
 import UseAPI from './pages/useAPI'
 import GitHubCallback from './pages/GitHubCallback'
 import { AuthProvider, useAuth } from './auth'
@@ -78,13 +80,15 @@ export default function App() {
                         <div className="ml-auto flex items-center gap-4">
                             {auth.user ? (
                                 <div className="flex items-center gap-3">
-                                    <div className="h-9 w-9 flex items-center justify-center rounded-full bg-slate-900 text-white text-sm font-semibold">
-                                        {auth.user.name ? auth.user.name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase() : 'U'}
-                                    </div>
-                                    <div className="hidden sm:flex flex-col text-sm leading-tight">
-                                        <span className="font-medium text-slate-900">{auth.user.name}</span>
-                                        {auth.user.role === 'admin' && <span className="text-xs text-yellow-800">Admin</span>}
-                                    </div>
+                                    <NavLink to={`/user/${auth.user.id}`} title="Your profile" className="flex items-center gap-3 rounded-md p-1 hover:bg-slate-100">
+                                        <div className="h-9 w-9 flex items-center justify-center rounded-full bg-slate-900 text-white text-sm font-semibold">
+                                            {auth.user.name ? auth.user.name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase() : 'U'}
+                                        </div>
+                                        <div className="hidden sm:flex flex-col text-sm leading-tight">
+                                            <span className="font-medium text-slate-900">{auth.user.name}</span>
+                                            {auth.user.role === 'admin' && <span className="text-xs text-yellow-800">Admin</span>}
+                                        </div>
+                                    </NavLink>
                                     <button onClick={() => auth.logout()} className="ml-2 rounded-md bg-red-600 px-3 py-1 text-sm text-white hover:bg-red-700 transition">Sign out</button>
                                 </div>
                             ) : (
@@ -125,7 +129,10 @@ export default function App() {
                             {/* Static segments outrank :teamName, so "create" never reaches TeamPage (the server also blocks it as a team name) */}
                             <Route path="/my-team/create" element={<TeamCreate />} />
                             <Route path="/my-team/:teamName" element={<TeamPage />} />
+                            {/* Static "create" outranks :id (ids are 8 characters, so never "create") */}
                             <Route path="/project/create" element={<ProjectCreate />} />
+                            <Route path="/project/:id" element={<ProjectPage />} />
+                            <Route path="/user/:id" element={<UserProfile />} />
                             <Route path="/use_api" element={<ApiPage />} />
                             <Route path="/auth/github/callback" element={<GitHubCallback />} />
                         </Routes>

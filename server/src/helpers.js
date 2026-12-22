@@ -37,6 +37,22 @@ async function insertRow(table, data, db = pool) {
     return rows[0]
 }
 
+// Runs fn(client) in a transaction: committed if it resolves, rolled back if it throws
+async function inTransaction(fn) {
+    const client = await pool.connect()
+    try {
+        await client.query('BEGIN')
+        const result = await fn(client)
+        await client.query('COMMIT')
+        return result
+    } catch (err) {
+        await client.query('ROLLBACK')
+        throw err
+    } finally {
+        client.release()
+    }
+}
+
 async function updateRow(table, id, changes) {
     const cols = Object.keys(changes)
     if (cols.length === 0) return getRow(table, id)
@@ -53,7 +69,8 @@ const EDITABLE = {
     teams: ['name', 'description'],
     categories: ['name'],
     skills: ['name', 'category_id', 'tags'],
-    projects: ['name', 'summary', 'owner_team_id', 'status', 'required_skills'],
+    // Required skills live in project_skills: set them through POST/PUT /api/projects/:id/skills, or on create
+    projects: ['name', 'summary', 'owner_team_id', 'status'],
 }
 
 function editable(table, body) {
@@ -63,10 +80,9 @@ function editable(table, body) {
         let v = body[f]
         if (v === '' && f.endsWith('_id')) v = null
         if (f === 'tags') v = Array.isArray(v) ? v : []
-        if (f === 'required_skills') v = JSON.stringify(Array.isArray(v) ? v : [])
         out[f] = v
     }
     return out
 }
 
-module.exports = { h, signToken, publicUser, OWNED_TABLES, canEdit, likePattern, listAll, getRow, insertRow, updateRow, EDITABLE, editable }
+module.exports = { h, signToken, publicUser, OWNED_TABLES, canEdit, likePattern, listAll, getRow, insertRow, updateRow, EDITABLE, editable, inTransaction }

@@ -247,8 +247,8 @@ describe('GET /api/teams/:id/overview', () => {
             ('py', 'Python', 'cat1'), ('rs', 'Rust', NULL), ('go', 'Go', NULL)`)
         await query(`INSERT INTO user_skills (id, user_id, skill_id, level) VALUES
             ('us1', $1, 'py', 'expert'), ('us2', $2, 'py', 'beginner'), ('us3', $2, 'rs', 'advanced')`, [ann.id, bob.id])
-        await query(`INSERT INTO projects (id, name, owner_team_id, required_skills) VALUES
-            ('p1', 'Mission', $1, '[{"skill_id":"go","min_level":"advanced"}]')`, [team.id])
+        await query("INSERT INTO projects (id, name, owner_team_id) VALUES ('p1', 'Mission', $1)", [team.id])
+        await query("INSERT INTO project_skills (id, project_id, skill_id, level) VALUES ('ps1', 'p1', 'go', 'advanced')")
         return { lead, team, ann, bob }
     }
 
@@ -268,6 +268,7 @@ describe('GET /api/teams/:id/overview', () => {
         )
         assert.equal(res.body.skills[0].name, 'Python') // most members first
         assert.deepEqual(res.body.projects.map(p => p.id), ['p1'])
+        assert.deepEqual(res.body.projects[0].required_skills, [{ skill_id: 'go', min_level: 'advanced' }])
         assert.deepEqual(res.body.skill_names, { go: 'Go' })
     })
 

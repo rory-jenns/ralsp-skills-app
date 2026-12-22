@@ -1,0 +1,7 @@
+name,description,lead
+Ground Segment,"Ground stations, mission control software and spacecraft operations.",EMAIL_01@DOMAIN
+Flight Software,Embedded and on-board software for instruments and spacecraft.,EMAIL_02@DOMAIN
+Optical Instruments,"Design, build and calibration of optical and spectroscopic instruments.",EMAIL_03@DOMAIN
+Mechanical & Thermal,"Structures, mechanisms and thermal control for flight hardware.",EMAIL_04@DOMAIN
+Earth Observation Data,Processing and analysis of satellite data for science users.,EMAIL_05@DOMAIN
+Mission Assurance,"Systems engineering, product assurance and project delivery.",EMAIL_06@DOMAIN

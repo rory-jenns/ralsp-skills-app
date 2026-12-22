@@ -26,7 +26,8 @@ function createRecord(table) {
     })]
 }
 
-function updateRecord(table, label) {
+// load (optional) builds the response from the row's id, for tables whose API shape adds more than the row
+function updateRecord(table, label, load) {
     return [requireAuth, h(async (req, res) => {
         const row = await getRow(table, req.params.id)
         if (!row) return res.status(404).json({ error: `${label} not found` })
@@ -37,7 +38,8 @@ function updateRecord(table, label) {
             if (checked.error) return res.status(checked.status).json({ error: checked.error })
             changes.name = checked.name
         }
-        res.json(await updateRow(table, row.id, changes))
+        const updated = await updateRow(table, row.id, changes)
+        res.json(load ? await load(row.id) : updated)
     })]
 }
 

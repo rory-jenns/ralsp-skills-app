@@ -1,0 +1,68 @@
+name,category,tags
+Python,Software Engineering,scripting;backend
+C++,Software Engineering,embedded;performance
+C,Software Engineering,embedded;firmware
+Rust,Software Engineering,systems;safety
+Java,Software Engineering,backend
+TypeScript,Software Engineering,frontend;web
+SQL,Software Engineering,databases
+Git,Software Engineering,version control
+Linux administration,Software Engineering,servers;ops
+Docker,Software Engineering,containers;devops
+Continuous integration,Software Engineering,devops;testing
+Real-time operating systems,Software Engineering,embedded;rtos
+Unit testing,Software Engineering,testing;quality
+Requirements engineering,Systems Engineering,requirements;specs
+Model-based systems engineering,Systems Engineering,mbse;sysml
+Interface control,Systems Engineering,icd;interfaces
+Verification and validation,Systems Engineering,v&v;testing
+Risk analysis,Systems Engineering,risk;fmea
+Systems architecture,Systems Engineering,architecture;design
+CAD modelling,Mechanical Engineering,solidworks;design
+Finite element analysis,Mechanical Engineering,fea;structures
+Vibration testing,Mechanical Engineering,environmental testing
+Mechanism design,Mechanical Engineering,mechanisms
+Precision machining,Mechanical Engineering,manufacturing
+Composite materials,Mechanical Engineering,materials;structures
+PCB design,Electronics,hardware;layout
+FPGA development,Electronics,vhdl;verilog
+Analogue electronics,Electronics,hardware;signal
+Power systems,Electronics,hardware;power
+Radiation effects,Electronics,space environment;hardware
+Electromagnetic compatibility,Electronics,emc;testing
+Optical design,Optics & Photonics,zemax;lenses
+Spectroscopy,Optics & Photonics,spectrometers;instruments
+Detector characterisation,Optics & Photonics,ccd;cmos;detectors
+Optical alignment,Optics & Photonics,alignment;metrology
+Laser systems,Optics & Photonics,lasers;lidar
+Thermal modelling,Thermal & Cryogenics,esatan;analysis
+Cryogenic systems,Thermal & Cryogenics,coolers;low temperature
+Thermal vacuum testing,Thermal & Cryogenics,tvac;environmental testing
+Heat pipe design,Thermal & Cryogenics,thermal control
+Machine learning,Data Science,ai;models
+Image processing,Data Science,imaging;pipelines
+Statistical analysis,Data Science,statistics
+Data pipelines,Data Science,etl;processing
+Data visualisation,Data Science,plots;dashboards
+Remote sensing analysis,Data Science,earth observation;satellite data
+Atmospheric physics,Space Science,atmosphere;climate
+Solar physics,Space Science,sun;heliophysics
+Space weather,Space Science,magnetosphere;forecasting
+Planetary science,Space Science,planets
+Orbital mechanics,Space Science,orbits;astrodynamics
+Instrument calibration,Space Science,calibration;instruments
+Mission operations,Operations & Ground Segment,spacecraft ops
+Ground station operations,Operations & Ground Segment,antennas;tracking
+Telemetry and telecommand,Operations & Ground Segment,tm/tc;ccsds
+Mission planning,Operations & Ground Segment,scheduling;operations
+Anomaly investigation,Operations & Ground Segment,troubleshooting;operations
+Project planning,Project Management,scheduling;planning
+Budget management,Project Management,finance;costs
+Stakeholder management,Project Management,communication
+Agile delivery,Project Management,scrum;kanban
+Contract management,Project Management,procurement;contracts
+Quality assurance,Product Assurance,quality;standards
+Configuration management,Product Assurance,configuration;baselines
+ECSS standards,Product Assurance,esa;standards
+Cleanroom practice,Product Assurance,contamination control
+Parts procurement,Product Assurance,eee parts;components

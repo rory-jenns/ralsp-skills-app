@@ -5,6 +5,8 @@ const { h, canEdit, getRow } = require('./helpers')
 const { requireAuth } = require('./middleware')
 const { getOne, createRecord, updateRecord, deleteRecord } = require('./crud')
 
+const { PROJECT_SELECT } = require('./projectSkills')
+
 const router = express.Router()
 
 // Teams, team membership (user_teams) and the team page overview
@@ -111,7 +113,7 @@ router.get('/api/teams/:id/overview', requireAuth, h(async (req, res) => {
              ORDER BY members DESC, s.name`,
             [team.id]
         ),
-        pool.query('SELECT * FROM projects WHERE owner_team_id = $1 ORDER BY created_at, id', [team.id]),
+        pool.query(`${PROJECT_SELECT} WHERE p.owner_team_id = $1 ORDER BY p.created_at, p.id`, [team.id]),
     ])
 
     const skillsByUser = new Map()

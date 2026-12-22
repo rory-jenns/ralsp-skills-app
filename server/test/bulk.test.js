@@ -164,6 +164,50 @@ describe('POST /api/admin/bulk/projects', () => {
     })
 })
 
+describe('POST /api/admin/bulk/user-skills', () => {
+    const send = (token, items) => api('POST', '/api/admin/bulk/user-skills', { token, body: { user_skills: items } })
+
+    it('gives users skills, found by email and skill name', async () => {
+        const admin = await makeAdmin()
+        const ann = await makeUser({ email: 'ann@example.com' })
+        await query("INSERT INTO skills (id, name) VALUES ('py', 'Python'), ('rs', 'Rust')")
+        const res = await send(admin.token, [
+            { email: 'ANN@example.com', skill: 'python', level: 'expert' },
+            { email: 'ann@example.com', skill: 'Rust', level: 'beginner' },
+        ])
+        assert.equal(res.status, 201)
+        const rows = await query('SELECT skill_id, level FROM user_skills WHERE user_id = $1 ORDER BY skill_id', [ann.id])
+        assert.deepEqual(rows, [{ skill_id: 'py', level: 'expert' }, { skill_id: 'rs', level: 'beginner' }])
+    })
+
+    it('creates nothing if any item fails', async () => {
+        const admin = await makeAdmin()
+        const ann = await makeUser({ email: 'ann@example.com' })
+        await query("INSERT INTO skills (id, name) VALUES ('py', 'Python'), ('rs', 'Rust'), ('go', 'Go')")
+        await query("INSERT INTO user_skills (id, user_id, skill_id, level) VALUES ('x', $1, 'go', 'expert')", [ann.id])
+        const res = await send(admin.token, [
+            { email: 'ann@example.com', skill: 'Python', level: 'expert' },
+            { email: 'ghost@example.com', skill: 'Python', level: 'expert' },
+            { email: 'ann@example.com', skill: 'Cobol', level: 'expert' },
+            { email: 'ann@example.com', skill: 'Rust', level: 'guru' },
+            { email: 'ann@example.com', skill: 'Go', level: 'beginner' },
+            { email: 'ann@example.com', skill: 'PYTHON', level: 'beginner' },
+        ])
+        assert.equal(res.status, 400)
+        assert.deepEqual(res.body.errors.map(e => e.index), [1, 2, 3, 4, 5])
+        assert.equal(await count('user_skills'), 1)
+    })
+
+    it('is admin-only and needs a non-empty array', async () => {
+        const user = await makeUser()
+        const admin = await makeAdmin()
+        assert.equal((await send(undefined, [])).status, 401)
+        assert.equal((await send(user.token, [{ email: 'a@b', skill: 'X', level: 'expert' }])).status, 403)
+        assert.equal((await send(admin.token, [])).status, 400)
+        assert.equal((await send(admin.token, ['x'])).status, 400)
+    })
+})
+
 describe('bulk endpoints together', () => {
     it('seed a whole data set using only names and emails', async () => {
         const admin = await makeAdmin()

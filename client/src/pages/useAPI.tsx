@@ -142,7 +142,7 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
             { method: 'GET', path: '/api/projects', description: 'List projects' },
             { method: 'GET', path: '/api/projects/:id', description: 'Get a project', fields: [id()] },
             {
-                method: 'POST', path: '/api/projects', auth: 'user', description: 'Create a project',
+                method: 'POST', path: '/api/projects', auth: 'user', description: 'Create a project, with its required skills in one go',
                 fields: [
                     { name: 'name', in: 'body' },
                     { name: 'summary', in: 'body' },
@@ -152,17 +152,37 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
                 ],
             },
             {
-                method: 'PUT', path: '/api/projects/:id', auth: 'user', description: 'Update a project (owner or admin)',
+                method: 'PUT', path: '/api/projects/:id', auth: 'user', description: 'Update a project’s details (owner or admin; skills have their own endpoints)',
                 fields: [
                     id(),
                     { name: 'name', in: 'body' },
                     { name: 'summary', in: 'body' },
                     { name: 'owner_team_id', in: 'body' },
                     { name: 'status', in: 'body' },
-                    { name: 'required_skills', in: 'body', kind: 'json', placeholder: '[{"skill_id":"…","min_level":"advanced"}]' },
                 ],
             },
             { method: 'DELETE', path: '/api/projects/:id', auth: 'user', description: 'Delete a project (owner or admin)', fields: [id()] },
+            {
+                method: 'PUT', path: '/api/projects/:id/owner', auth: 'user', description: 'Transfer ownership to another user (owner or admin)',
+                fields: [id(), { name: 'user_id', in: 'body' }],
+            },
+            { method: 'GET', path: '/api/projects/:id/skills', description: 'A project’s required skills, with names', fields: [id()] },
+            {
+                method: 'PUT', path: '/api/projects/:id/skills', auth: 'user', description: 'Replace all required skills (owner or admin; [] clears them)',
+                fields: [id(), { name: 'required_skills', in: 'body', kind: 'json', placeholder: '[{"skill_id":"…","min_level":"advanced"}]' }],
+            },
+            {
+                method: 'POST', path: '/api/projects/:id/skills', auth: 'user', description: 'Add one required skill (owner or admin)',
+                fields: [id(), { name: 'skill_id', in: 'body' }, { name: 'min_level', in: 'body', options: LEVELS }],
+            },
+            {
+                method: 'PUT', path: '/api/projects/:id/skills/:skillId', auth: 'user', description: 'Change one required skill’s minimum level (owner or admin)',
+                fields: [id(), id('skillId'), { name: 'min_level', in: 'body', options: LEVELS }],
+            },
+            {
+                method: 'DELETE', path: '/api/projects/:id/skills/:skillId', auth: 'user', description: 'Remove one required skill (owner or admin)',
+                fields: [id(), id('skillId')],
+            },
             { method: 'POST', path: '/api/projects/:id/match', description: 'Rank users against the project’s required skills', fields: [id()] },
         ],
     },
@@ -218,6 +238,10 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
             {
                 method: 'POST', path: '/api/admin/bulk/projects', auth: 'admin', description: 'Create many projects; team, owner and skills by name/email',
                 fields: [{ name: 'projects', in: 'body', kind: 'json', placeholder: '[{"name":"Mission X","team":"Ground Segment","required_skills":[{"skill":"Python","min_level":"advanced"}]}]' }],
+            },
+            {
+                method: 'POST', path: '/api/admin/bulk/user-skills', auth: 'admin', description: 'Give many users skills; user by email, skill by name',
+                fields: [{ name: 'user_skills', in: 'body', kind: 'json', placeholder: '[{"email":"a@x.com","skill":"Python","level":"advanced"}]' }],
             },
         ],
     },

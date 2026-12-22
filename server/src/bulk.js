@@ -1,7 +1,8 @@
 const express = require('express')
 const { pool, newId } = require('../db')
 const { LEVEL_RANK } = require('./config')
-const { h, insertRow } = require('./helpers')
+const { h, insertRow, inTransaction } = require('./helpers')
+const { getProject, replaceProjectSkills } = require('./projectSkills')
 const { requireAdmin } = require('./middleware')
 const { NAME_RULES, checkName } = require('./names')
 
@@ -90,19 +91,12 @@ function bulkCreate(key, prepare) {
             return res.status(400).json({ error: `${errors.length} of ${items.length} ${key} failed; nothing was created`, errors })
         }
 
-        const client = await pool.connect()
-        try {
-            await client.query('BEGIN')
-            const created = []
-            for (const insert of inserts) created.push(await insert(client))
-            await client.query('COMMIT')
-            res.status(201).json({ created })
-        } catch (err) {
-            await client.query('ROLLBACK')
-            throw err
-        } finally {
-            client.release()
-        }
+        const created = await inTransaction(async db => {
+            const rows = []
+            for (const insert of inserts) rows.push(await insert(db))
+            return rows
+        })
+        res.status(201).json({ created })
     }))
 }
 
@@ -163,10 +157,27 @@ router.post('/api/admin/bulk/projects', ...bulkCreate('projects', async (item, c
         if (required.some(x => x.skill_id === skill.id)) fail(`Skill "${skill.name}" is listed more than once`)
         required.push({ skill_id: skill.id, min_level: r.min_level })
     }
-    return db => insertRow('projects', {
-        id: newId(), name, summary, status, owner_team_id: team?.id ?? null, owner_id: ownerId,
-        required_skills: JSON.stringify(required),
-    }, db)
+    return async db => {
+        const row = await insertRow('projects', {
+            id: newId(), name, summary, status, owner_team_id: team?.id ?? null, owner_id: ownerId,
+        }, db)
+        await replaceProjectSkills(db, row.id, required)
+        return getProject(row.id, db)
+    }
+}))
+
+// { user_skills: [{ "email": "ann@example.com", "skill": "Python", "level": "advanced" }] }
+// Each user may have each skill once, so a pair the user already has (or that repeats) is an error.
+router.post('/api/admin/bulk/user-skills', ...bulkCreate('user_skills', async (item, ctx) => {
+    const userId = await resolveEmail(item.email)
+    const skill = await resolveName('skills', 'Skill', item.skill)
+    if (!LEVEL_RANK[item.level]) fail(`level must be one of ${Object.keys(LEVEL_RANK).join(', ')}`)
+    const key = `${userId} ${skill.id}`
+    if (ctx.seen.has(key)) fail(`${item.email} has "${skill.name}" more than once in this request`)
+    ctx.seen.add(key)
+    const { rowCount } = await pool.query('SELECT 1 FROM user_skills WHERE user_id = $1 AND skill_id = $2', [userId, skill.id])
+    if (rowCount) fail(`${item.email} already has "${skill.name}"`)
+    return db => insertRow('user_skills', { id: newId(), user_id: userId, skill_id: skill.id, level: item.level }, db)
 }))
 
 module.exports = router

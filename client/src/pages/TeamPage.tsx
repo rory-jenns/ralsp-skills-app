@@ -4,24 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import Alert from '../components/Alert'
 import { matchesSlug, normalizeTeamName, teamNameError, teamPath, teamSlug } from '../teamNames'
-
-const LEVELS = ['beginner', 'intermediate', 'advanced', 'expert'] as const
-type Level = typeof LEVELS[number]
-const RANK: Record<string, number> = { beginner: 1, intermediate: 2, advanced: 3, expert: 4 }
-
-// Ordinal scale: light to dark as the level rises
-const LEVEL_COLOR: Record<Level, string> = {
-    beginner: 'bg-slate-300',
-    intermediate: 'bg-sky-400',
-    advanced: 'bg-indigo-500',
-    expert: 'bg-violet-800',
-}
-const LEVEL_CHIP: Record<Level, string> = {
-    beginner: 'bg-slate-100 text-slate-700',
-    intermediate: 'bg-sky-100 text-sky-800',
-    advanced: 'bg-indigo-100 text-indigo-800',
-    expert: 'bg-violet-100 text-violet-800',
-}
+import { LEVELS, LEVEL_CHIP, LEVEL_COLOR, RANK, type Level } from '../levels'
 
 type Team = { id: string; name: string; description?: string | null; owner_id?: string | null }
 // email is only present for admins (from /api/admin/users)
@@ -336,7 +319,7 @@ function TeamOverview({ overview, onChanged, onMessage }: {
                             <li key={m.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-start">
                                 <div className="sm:w-64 sm:shrink-0">
                                     <div className="font-medium text-slate-900">
-                                        {displayName(m)}
+                                        <Link to={`/user/${m.id}`} className="hover:text-blue-700 hover:underline">{displayName(m)}</Link>
                                         {m.id === team.owner_id && <span className="ml-2 text-xs text-yellow-800">Lead</span>}
                                     </div>
                                     {m.email && <div className="text-sm text-slate-500">{m.email}</div>}
@@ -433,7 +416,7 @@ function TeamOverview({ overview, onChanged, onMessage }: {
                             return (
                                 <li key={p.id} className="p-4">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <span className="font-medium text-slate-900">{p.name}</span>
+                                        <Link to={`/project/${p.id}`} className="font-medium text-slate-900 hover:text-blue-700 hover:underline">{p.name}</Link>
                                         {p.status && <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{p.status}</span>}
                                         {reqs.length > 0 && (
                                             <span className="ml-auto text-sm text-slate-500">

@@ -49,6 +49,8 @@ Vite also provides `import.meta.env.DEV` (true under `npm run dev`) and `import.
 
 | Variable / argument | Secret | Possible values | Purpose |
 | --- | --- | --- | --- |
+| `API_TOKEN` (`server/db_bootstrap/seed.js`) | SECRET | An admin's login token (`localStorage.token` while signed in as an admin). Required unless `--dry-run`. | Authorises the seed script's bulk requests. |
+| `API_URL` (`server/db_bootstrap/seed.js`) |  | App URL. Default `http://localhost:8080`; use `http://localhost:4000` for an API run without Docker. | Where the seed script sends requests. |
 | first argument (`server/migrate-json-to-pg.js`) |  | Path to a lowdb `db.json`. Default `server/db.json`. | One-time import from the old JSON store into Postgres. Uses `DATABASE_URL`. Note: it still writes columns the current schema has removed. |
 
 ## API tests (`server/`, `npm test`)

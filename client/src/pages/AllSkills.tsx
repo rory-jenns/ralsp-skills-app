@@ -2,20 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import Alert from '../components/Alert'
 import SkillCreateForms, { type Category, type Skill } from '../components/SkillCreateForms'
+import { LEVELS, LEVEL_CHIP, type Level } from '../levels'
 
 type UserSkill = { skill_id: string; level: Level }
 type Group = { id: string; name: string; skills: Skill[] }
 
-const LEVELS = ['beginner', 'intermediate', 'advanced', 'expert'] as const
-type Level = typeof LEVELS[number]
 type LevelCounts = Record<Level, number>
-// Same chip colours as TeamPage: light to dark as the level rises
-const LEVEL_CHIP: Record<Level, string> = {
-    beginner: 'bg-slate-100 text-slate-700',
-    intermediate: 'bg-sky-100 text-sky-800',
-    advanced: 'bg-indigo-100 text-indigo-800',
-    expert: 'bg-violet-100 text-violet-800',
-}
 const NO_COUNTS: LevelCounts = { beginner: 0, intermediate: 0, advanced: 0, expert: 0 }
 
 // One small bubble per level, always in the same order so they line up down the page

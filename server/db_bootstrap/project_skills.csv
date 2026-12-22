@@ -1,0 +1,30 @@
+project,skill,min_level
+Aurora Imager,Optical design,advanced
+Aurora Imager,Detector characterisation,intermediate
+Aurora Imager,Thermal modelling,intermediate
+Aurora Imager,Python,beginner
+Cryocooler Upgrade,Cryogenic systems,expert
+Cryocooler Upgrade,Thermal vacuum testing,advanced
+Cryocooler Upgrade,Mechanism design,intermediate
+Ground Station Automation,Ground station operations,advanced
+Ground Station Automation,Python,advanced
+Ground Station Automation,Telemetry and telecommand,intermediate
+Ground Station Automation,Docker,intermediate
+On-board Data Compression,C,advanced
+On-board Data Compression,Real-time operating systems,intermediate
+On-board Data Compression,FPGA development,intermediate
+On-board Data Compression,Image processing,beginner
+Methane Retrieval Pipeline,Remote sensing analysis,advanced
+Methane Retrieval Pipeline,Atmospheric physics,advanced
+Methane Retrieval Pipeline,Data pipelines,intermediate
+Methane Retrieval Pipeline,Machine learning,beginner
+Space Weather Dashboard,Space weather,intermediate
+Space Weather Dashboard,Data visualisation,advanced
+Space Weather Dashboard,TypeScript,intermediate
+Instrument Qualification Campaign,Verification and validation,advanced
+Instrument Qualification Campaign,Vibration testing,advanced
+Instrument Qualification Campaign,Thermal vacuum testing,intermediate
+Instrument Qualification Campaign,ECSS standards,intermediate
+Lab Data Archive,SQL,advanced
+Lab Data Archive,Linux administration,intermediate
+Lab Data Archive,Configuration management,beginner

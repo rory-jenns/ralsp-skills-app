@@ -108,7 +108,7 @@ after(async () => {
     await pool?.end()
 })
 
-const TABLES = 'users, teams, categories, skills, user_skills, projects, user_ignored_skills, user_teams'
+const TABLES = 'users, teams, categories, skills, user_skills, projects, project_skills, user_ignored_skills, user_teams'
 beforeEach(async () => {
     await pool.query(`TRUNCATE ${TABLES} CASCADE`)
     resetGithub()

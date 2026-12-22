@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import axios from 'axios'
+import CsvImport, { type CsvRow, type ImportResult } from '../components/CsvImport'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import Alert from '../components/Alert'
@@ -31,6 +32,17 @@ export default function TeamCreate() {
     }
     const userId = auth.user.id
 
+    // Fills the form from one pasted CSV row (same columns as server/db_bootstrap/teams.csv)
+    const importTeam = (rows: CsvRow[]): ImportResult => {
+        if (!('name' in rows[0])) return { error: 'The CSV needs a "name" column.' }
+        if (rows.length > 1) return { error: `Found ${rows.length} teams; paste one team at a time.` }
+        const row = rows[0]
+        setName(row.name ?? '')
+        if ('description' in row) setDescription(row.description)
+        const ignored = Object.keys(row).filter(c => c !== 'name' && c !== 'description')
+        return { warnings: ignored.length ? [`Ignored column(s): ${ignored.join(', ')}. Add members after creating the team.`] : [] }
+    }
+
     const submit = async (e: React.FormEvent) => {
         e.preventDefault()
         setError(null)
@@ -56,6 +68,13 @@ export default function TeamCreate() {
     return (
         <div className="mx-auto max-w-2xl space-y-4">
             <Link to="/my-team" className="text-sm text-blue-600 hover:underline">← My teams</Link>
+
+            <CsvImport
+                title="Import a team from CSV"
+                example={'name,description\nGround Segment,Ground stations and mission control software'}
+                help={<>Paste CSV with a header row and one team: columns <code>name</code> and optionally <code>description</code>.</>}
+                onImport={importTeam}
+            />
 
             <form onSubmit={submit} className={`${card} space-y-5 p-6`}>
                 <div>
