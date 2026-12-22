@@ -24,10 +24,23 @@ describe('POST /api/categories', () => {
         assert.equal((await api('POST', '/api/categories', { token: admin.token, body: {} })).status, 400)
     })
 
-    it('forbids non-admins', async () => {
+    it('lets any signed-in user create a category', async () => {
         const user = await makeUser()
-        assert.equal((await api('POST', '/api/categories', { token: user.token, body: { name: 'X' } })).status, 403)
+        const res = await api('POST', '/api/categories', { token: user.token, body: { name: 'Data science' } })
+        assert.equal(res.status, 201)
+        assert.equal(res.body.name, 'Data science')
+    })
+
+    it('requires sign-in', async () => {
         assert.equal((await api('POST', '/api/categories', { body: { name: 'X' } })).status, 401)
+    })
+
+    it('rejects a name that differs only in case or spacing', async () => {
+        const user = await makeUser()
+        await api('POST', '/api/categories', { token: user.token, body: { name: 'Data Science' } })
+        const res = await api('POST', '/api/categories', { token: user.token, body: { name: ' data   SCIENCE ' } })
+        assert.equal(res.status, 409)
+        assert.equal((await query('SELECT * FROM categories')).length, 1)
     })
 })
 

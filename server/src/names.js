@@ -18,6 +18,10 @@ const NAME_RULES = {
         // Stored as typed, but "Python" and "python" can't both exist
         uniqueBy: 'name',
     },
+    categories: {
+        // As for skills. Bulk skill creation also finds categories by name, so names must not clash.
+        uniqueBy: 'name',
+    },
 }
 const nameSlug = name => name.replace(/\s+/g, '-')
 

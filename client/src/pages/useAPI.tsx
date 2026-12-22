@@ -104,7 +104,7 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
         group: 'Categories',
         endpoints: [
             { method: 'GET', path: '/api/categories', description: 'List categories' },
-            { method: 'POST', path: '/api/categories', auth: 'admin', description: 'Create a category', fields: [{ name: 'name', in: 'body' }] },
+            { method: 'POST', path: '/api/categories', auth: 'user', description: 'Create a category (names are unique)', fields: [{ name: 'name', in: 'body' }] },
             { method: 'DELETE', path: '/api/categories/:id', auth: 'admin', description: 'Delete a category', fields: [id()] },
         ],
     },

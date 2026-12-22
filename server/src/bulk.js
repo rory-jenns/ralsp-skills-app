@@ -107,10 +107,9 @@ function bulkCreate(key, prepare) {
 }
 
 // { categories: ["Programming", {"name": "Design"}] }
-// Names must be new (ignoring case and whitespace), since skills refer to categories by name.
+// Names must be new, ignoring case and whitespace (NAME_RULES.categories)
 router.post('/api/admin/bulk/categories', ...bulkCreate('categories', async (item, ctx) => {
     const name = await bulkName('categories', typeof item === 'string' ? item : item.name, ctx.seen)
-    if ((await findByName('categories', name)).length) fail(`A category named "${name}" already exists`)
     return db => insertRow('categories', { id: newId(), name }, db)
 }))
 

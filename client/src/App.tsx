@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
-import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, NavLink, Navigate } from 'react-router-dom'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import MySkills from './pages/MySkills'
+import AllSkills from './pages/AllSkills'
 import MyTeams from './pages/MyTeams'
 import TeamPage from './pages/TeamPage'
 import TeamCreate from './pages/TeamCreate'
@@ -34,7 +35,8 @@ export default function App() {
             <>
                 {[
                     ['/', 'Home'],
-                    ['/my-skills', 'Skills'],
+                    ['/skills', 'All skills'],
+                    ['/my-skills', 'My skills'],
                     ...(auth.user ? [['/my-team', 'My teams']] : []),
                     ...(canSeeApiPage(auth.user) ? [['/use_api', 'API']] : []),
                 ].map(([to, label]) => (
@@ -115,6 +117,9 @@ export default function App() {
                         <Routes>
                             <Route path="/" element={<Home />} />
                             <Route path="/login" element={<Login />} />
+                            <Route path="/skills" element={<AllSkills />} />
+                            {/* Home links here too; categories are shown on the skills page */}
+                            <Route path="/categories" element={<Navigate to="/skills" replace />} />
                             <Route path="/my-skills" element={<MySkills />} />
                             <Route path="/my-team" element={<MyTeams />} />
                             {/* Static segments outrank :teamName, so "create" never reaches TeamPage (the server also blocks it as a team name) */}
