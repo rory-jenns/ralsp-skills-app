@@ -10,6 +10,7 @@ import TeamCreate from './pages/TeamCreate'
 import ProjectCreate from './pages/ProjectCreate'
 import ProjectPage from './pages/ProjectPage'
 import UserProfile from './pages/UserProfile'
+import Users from './pages/Users'
 import UseAPI from './pages/useAPI'
 import GitHubCallback from './pages/GitHubCallback'
 import { AuthProvider, useAuth } from './auth'
@@ -39,7 +40,7 @@ export default function App() {
                     ['/', 'Home'],
                     ['/skills', 'All skills'],
                     ['/my-skills', 'My skills'],
-                    ...(auth.user ? [['/my-team', 'My teams']] : []),
+                    ...(auth.user ? [['/my-team', 'My teams'], ['/users', 'Users']] : []),
                     ...(canSeeApiPage(auth.user) ? [['/use_api', 'API']] : []),
                 ].map(([to, label]) => (
                     <NavLink
@@ -132,6 +133,7 @@ export default function App() {
                             {/* Static "create" outranks :id (ids are 8 characters, so never "create") */}
                             <Route path="/project/create" element={<ProjectCreate />} />
                             <Route path="/project/:id" element={<ProjectPage />} />
+                            <Route path="/users" element={<Users />} />
                             <Route path="/user/:id" element={<UserProfile />} />
                             <Route path="/use_api" element={<ApiPage />} />
                             <Route path="/auth/github/callback" element={<GitHubCallback />} />

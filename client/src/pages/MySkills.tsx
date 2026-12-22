@@ -209,13 +209,33 @@ export default function MySkills() {
         },
     })
 
-    const renderCard = (key: string, name: string, onStart: (e: React.DragEvent) => void, dragging: boolean) => (
+    // A skill card: drag it to a column, or click it (or focus it and press Enter/Space) for the quick move:
+    // unregistered -> beginner, any level -> unregistered. The browser doesn't fire a click after a drag.
+    const renderCard = (
+        key: string,
+        name: string,
+        onStart: (e: React.DragEvent) => void,
+        dragging: boolean,
+        onActivate: () => void,
+        hint: string,
+    ) => (
         <div
             key={key}
             draggable
             onDragStart={onStart}
             onDragEnd={clearDrag}
-            className={`cursor-grab rounded border border-slate-200 bg-slate-50 p-3 active:cursor-grabbing ${dragging ? 'opacity-50' : ''
+            role="button"
+            tabIndex={0}
+            title={hint}
+            aria-label={`${name}: ${hint.toLowerCase()}`}
+            onClick={onActivate}
+            onKeyDown={e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onActivate()
+                }
+            }}
+            className={`cursor-grab rounded border border-slate-200 bg-slate-50 p-3 hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:cursor-grabbing ${dragging ? 'opacity-50' : ''
                 }`}
         >
             <div className="font-medium">{name}</div>
@@ -297,7 +317,8 @@ export default function MySkills() {
 
             <div className={columnBody} style={columnStyle}>
                 {unregistered.map(skill =>
-                    renderCard(skill.id, skill.name, startSkillDrag(skill.id), dragSkillId === skill.id)
+                    renderCard(skill.id, skill.name, startSkillDrag(skill.id), dragSkillId === skill.id,
+                        () => addSkill(skill.id, 'beginner'), 'Click to add at beginner')
                 )}
                 {unregistered.length === 0 && (
                     <div className="text-sm text-slate-400">Nothing left to add</div>
@@ -322,7 +343,8 @@ export default function MySkills() {
                 </div>
                 <div className={columnBody} style={columnStyle}>
                     {cards.map(card =>
-                        renderCard(card.id, skillName(card.skill_id), startEntryDrag(card.id), dragEntryId === card.id)
+                        renderCard(card.id, skillName(card.skill_id), startEntryDrag(card.id), dragEntryId === card.id,
+                            () => removeSkill(card.id), 'Click to remove (back to Unregistered)')
                     )}
                     {cards.length === 0 && (
                         <div className="text-sm text-slate-400">Drop skills here</div>
@@ -341,6 +363,7 @@ export default function MySkills() {
                         <p className="text-slate-600">
                             Drag a skill from &quot;Unregistered&quot; into a level to add it. Drop it on the &quot;Ignored&quot; box to hide it
                             without adding it. Drag between levels to change your level, and drag back to &quot;Unregistered&quot; to remove it.
+                            Or click: an unregistered skill goes to beginner, and a skill at any level goes back to unregistered.
                             Drag a column header (⠿) onto another column to reorder columns.
                         </p>
                     </div>
