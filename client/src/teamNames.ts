@@ -1,4 +1,4 @@
-// Team name rules and URL slugs. Mirrors NAME_RULES.teams and checkName() in server/index.js:
+// Team name rules and URL slugs. Mirrors NAME_RULES.teams and checkName() in server/src/names.js:
 // keep the two in sync. The server is the authority; this gives instant feedback in forms.
 
 const ALLOWED = /^[A-Za-z0-9 ,.\-_=+&'?!():]+$/

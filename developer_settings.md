@@ -51,13 +51,22 @@ Vite also provides `import.meta.env.DEV` (true under `npm run dev`) and `import.
 | --- | --- | --- | --- |
 | first argument (`server/migrate-json-to-pg.js`) |  | Path to a lowdb `db.json`. Default `server/db.json`. | One-time import from the old JSON store into Postgres. Uses `DATABASE_URL`. Note: it still writes columns the current schema has removed. |
 
+## API tests (`server/`, `npm test`)
+
+| Variable | Secret | Possible values | Purpose |
+| --- | --- | --- | --- |
+| `TEST_DATABASE_URL` | SECRET | Postgres connection URL whose database name ends in `_test`. Default: `DATABASE_URL` with `_test` added to the database name. | The database the tests use. It is created if missing and **emptied before every test**, so it must never be a real database. The tests refuse any name not ending in `_test`. |
+
+The tests set their own `JWT_SECRET`, `FRONTEND_ORIGIN`, `ADMIN_EMAIL`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`
+and `NODE_ENV`, and do not read `.env`. They never contact GitHub.
+
 ## Settings in code
 
 These are not environment variables. Change them in the source.
 
 | Setting | Where | Purpose |
 | --- | --- | --- |
-| `TOKEN_TTL` (`'24h'`) | `server/index.js` | How long a login lasts. |
-| `NAME_RULES` | `server/index.js`, mirrored in `src/teamNames.ts` | Team-name whitelist, 80-character limit, reserved names (`create`) and uniqueness. Skill names must be unique ignoring case. Keep the server and frontend copies in sync. |
-| `OWNED_TABLES` (`teams`, `projects`) | `server/index.js` | Tables whose creator owns rows and can edit them. Other tables are admin-only to edit. |
-| `EDITABLE` | `server/index.js` | Which request-body fields each table accepts. |
+| `TOKEN_TTL` (`'24h'`) | `server/src/config.js` | How long a login lasts. |
+| `NAME_RULES` | `server/src/names.js`, mirrored in `src/teamNames.ts` | Team-name whitelist, 80-character limit, reserved names (`create`) and uniqueness. Skill names must be unique ignoring case. Keep the server and frontend copies in sync. |
+| `OWNED_TABLES` (`teams`, `projects`) | `server/src/helpers.js` | Tables whose creator owns rows and can edit them. Other tables are admin-only to edit. |
+| `EDITABLE` | `server/src/helpers.js` | Which request-body fields each table accepts. |

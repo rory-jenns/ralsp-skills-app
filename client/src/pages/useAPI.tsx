@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import axios from 'axios'
 import { useAuth } from '../auth'
 
-// One row per route in server/index.js. Keep this list in sync when routes change.
+// One row per route in server/src/ (one router file per resource). Keep this list in sync when routes change.
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 type FieldKind = 'text' | 'tags' | 'json'
@@ -198,6 +198,27 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
                 fields: [id(), id('skillId')],
             },
             { method: 'DELETE', path: '/api/users/:id/ignored-skills', auth: 'user', description: 'Un-ignore all skills (self or admin)', fields: [id()] },
+        ],
+    },
+    {
+        group: 'Bulk create (by name)',
+        endpoints: [
+            {
+                method: 'POST', path: '/api/admin/bulk/categories', auth: 'admin', description: 'Create many categories (names must be new)',
+                fields: [{ name: 'categories', in: 'body', kind: 'json', placeholder: '["Programming","Design"]' }],
+            },
+            {
+                method: 'POST', path: '/api/admin/bulk/skills', auth: 'admin', description: 'Create many skills; category by name',
+                fields: [{ name: 'skills', in: 'body', kind: 'json', placeholder: '[{"name":"Python","category":"Programming","tags":["backend"]}]' }],
+            },
+            {
+                method: 'POST', path: '/api/admin/bulk/teams', auth: 'admin', description: 'Create many teams; lead and members by email',
+                fields: [{ name: 'teams', in: 'body', kind: 'json', placeholder: '[{"name":"Ground Segment","lead":"a@x.com","members":["b@x.com"]}]' }],
+            },
+            {
+                method: 'POST', path: '/api/admin/bulk/projects', auth: 'admin', description: 'Create many projects; team, owner and skills by name/email',
+                fields: [{ name: 'projects', in: 'body', kind: 'json', placeholder: '[{"name":"Mission X","team":"Ground Segment","required_skills":[{"skill":"Python","min_level":"advanced"}]}]' }],
+            },
         ],
     },
     {
