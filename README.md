@@ -1,56 +1,12 @@
-# Skills Web App (Vite + React + TypeScript)
+# Skills Web App (Vite.js + Node Server)
 
-This is a lightweight starter scaffolded for Vite + React + TypeScript + Tailwind CSS, with ESLint, Prettier, and Vitest configured.
+## Running locally
 
-Quick start (PowerShell)
+Run with `docker compose up`
 
-Open a PowerShell prompt in the project root and run:
-
-```powershell
-npm install
-npm run dev
-```
-
-Build and preview:
-
-```powershell
-npm run build
-npm run preview
-```
-
-Run lint, format and typecheck:
-
-```powershell
-npm run lint
-npm run format
-npm run typecheck
-```
-
-Notes
-
-- This project uses npm. If you prefer pnpm or yarn, adjust accordingly.
-- Tailwind is configured via `tailwind.config.cjs` and `postcss.config.cjs`.
-
-## Running the backend and frontend
-
-Run with:
-
-- Start the API server with `npm run dev:api`
-- Start the frontend with `npm run dev`
-- Or start both together with `npm run dev:all`
+Details of developer settings are given in [developer_settings.md](./developer_settings.md)
 
 ## Sign-in & admin setup
 
 Sign-in is via GitHub only; an account is created the first time someone signs in. Users whose email is
-listed in `ADMIN_EMAIL` (comma-separated) are made admins.
-
-## Deployment
-
-### Overview
-
-This project uses a two-service deployment:
-
-- **Frontend**: Deployed to Netlify (static hosting)
-- **Backend**: Deployed to Render, Railway, or similar (Node.js hosting)
-
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for detailed deployment instructions.
+listed in the environment variable `ADMIN_EMAIL` (comma-separated list) are made admins.

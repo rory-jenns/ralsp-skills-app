@@ -1,0 +1,29 @@
+team,email
+Ground Segment,EMAIL_01@DOMAIN
+Ground Segment,EMAIL_07@DOMAIN
+Ground Segment,EMAIL_13@DOMAIN
+Ground Segment,EMAIL_19@DOMAIN
+Ground Segment,EMAIL_25@DOMAIN
+Ground Segment,EMAIL_14@DOMAIN
+Flight Software,EMAIL_02@DOMAIN
+Flight Software,EMAIL_08@DOMAIN
+Flight Software,EMAIL_14@DOMAIN
+Flight Software,EMAIL_20@DOMAIN
+Optical Instruments,EMAIL_03@DOMAIN
+Optical Instruments,EMAIL_09@DOMAIN
+Optical Instruments,EMAIL_15@DOMAIN
+Optical Instruments,EMAIL_21@DOMAIN
+Mechanical & Thermal,EMAIL_04@DOMAIN
+Mechanical & Thermal,EMAIL_10@DOMAIN
+Mechanical & Thermal,EMAIL_16@DOMAIN
+Mechanical & Thermal,EMAIL_22@DOMAIN
+Earth Observation Data,EMAIL_05@DOMAIN
+Earth Observation Data,EMAIL_11@DOMAIN
+Earth Observation Data,EMAIL_17@DOMAIN
+Earth Observation Data,EMAIL_23@DOMAIN
+Earth Observation Data,EMAIL_21@DOMAIN
+Mission Assurance,EMAIL_06@DOMAIN
+Mission Assurance,EMAIL_12@DOMAIN
+Mission Assurance,EMAIL_18@DOMAIN
+Mission Assurance,EMAIL_24@DOMAIN
+Mission Assurance,EMAIL_09@DOMAIN

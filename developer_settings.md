@@ -5,8 +5,9 @@ Environment variables and development flags used by the app.
 **Where values come from**
 - **Docker** (`docker compose up`): Compose reads the repo-root `.env` and passes values into each
   container, as wired in `docker-compose.yml`. Some values are fixed in that file (noted below).
-- **Local** (`npm run dev:all`): the API loads `.env` from the directory it is started in (the repo root
-  for `npm run dev:api`) through `dotenv`. Vite loads `VITE_*` variables from `.env` files in the repo root.
+- **Local** (run each project separately: `npm run dev` in `server/` and in `client/`): the API loads `.env`
+  from the directory it is started in (`server/`) through `dotenv`. Vite loads `VITE_*` variables from
+  `.env` files in `client/`.
 - `.env` is gitignored. Never commit secrets.
 
 > `VITE_*` variables are compiled into the browser bundle, so anyone can read them. Never put a secret in one.
@@ -48,7 +49,18 @@ Vite also provides `import.meta.env.DEV` (true under `npm run dev`) and `import.
 
 | Variable / argument | Secret | Possible values | Purpose |
 | --- | --- | --- | --- |
+| `API_TOKEN` (`server/db_bootstrap/seed.js`) | SECRET | An admin's login token (`localStorage.token` while signed in as an admin). Required unless `--dry-run`. | Authorises the seed script's bulk requests. |
+| `API_URL` (`server/db_bootstrap/seed.js`) |  | App URL. Default `http://localhost:8080`; use `http://localhost:4000` for an API run without Docker. | Where the seed script sends requests. |
 | first argument (`server/migrate-json-to-pg.js`) |  | Path to a lowdb `db.json`. Default `server/db.json`. | One-time import from the old JSON store into Postgres. Uses `DATABASE_URL`. Note: it still writes columns the current schema has removed. |
+
+## API tests (`server/`, `npm test`)
+
+| Variable | Secret | Possible values | Purpose |
+| --- | --- | --- | --- |
+| `TEST_DATABASE_URL` | SECRET | Postgres connection URL whose database name ends in `_test`. Default: `DATABASE_URL` with `_test` added to the database name. | The database the tests use. It is created if missing and **emptied before every test**, so it must never be a real database. The tests refuse any name not ending in `_test`. |
+
+The tests set their own `JWT_SECRET`, `FRONTEND_ORIGIN`, `ADMIN_EMAIL`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`
+and `NODE_ENV`, and do not read `.env`. They never contact GitHub.
 
 ## Settings in code
 
@@ -56,7 +68,7 @@ These are not environment variables. Change them in the source.
 
 | Setting | Where | Purpose |
 | --- | --- | --- |
-| `TOKEN_TTL` (`'24h'`) | `server/index.js` | How long a login lasts. |
-| `NAME_RULES` | `server/index.js`, mirrored in `src/teamNames.ts` | Team-name whitelist, 80-character limit, reserved names (`create`) and uniqueness. Skill names must be unique ignoring case. Keep the server and frontend copies in sync. |
-| `OWNED_TABLES` (`teams`, `projects`) | `server/index.js` | Tables whose creator owns rows and can edit them. Other tables are admin-only to edit. |
-| `EDITABLE` | `server/index.js` | Which request-body fields each table accepts. |
+| `TOKEN_TTL` (`'24h'`) | `server/src/lib/config.js` | How long a login lasts. |
+| `NAME_RULES` | `server/src/lib/names.js`, mirrored in `src/teamNames.ts` | Team-name whitelist, 80-character limit, reserved names (`create`) and uniqueness. Skill and category names must be unique ignoring case. Keep the server and frontend copies in sync. |
+| `OWNED_TABLES` (`teams`, `projects`) | `server/src/lib/helpers.js` | Tables whose creator owns rows and can edit them. Other tables are admin-only to edit. |
+| `EDITABLE` | `server/src/lib/helpers.js` | Which request-body fields each table accepts. |

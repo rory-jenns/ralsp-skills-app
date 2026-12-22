@@ -1,0 +1,174 @@
+email,skill,level
+EMAIL_01@DOMAIN,Continuous integration,advanced
+EMAIL_01@DOMAIN,Mission planning,intermediate
+EMAIL_01@DOMAIN,Rust,advanced
+EMAIL_01@DOMAIN,Ground station operations,expert
+EMAIL_01@DOMAIN,Python,advanced
+EMAIL_01@DOMAIN,Agile delivery,advanced
+EMAIL_02@DOMAIN,FPGA development,beginner
+EMAIL_02@DOMAIN,Git,expert
+EMAIL_02@DOMAIN,Python,advanced
+EMAIL_02@DOMAIN,C,intermediate
+EMAIL_02@DOMAIN,C++,intermediate
+EMAIL_02@DOMAIN,Java,intermediate
+EMAIL_02@DOMAIN,Statistical analysis,expert
+EMAIL_03@DOMAIN,Solar physics,intermediate
+EMAIL_03@DOMAIN,Planetary science,advanced
+EMAIL_03@DOMAIN,Spectroscopy,expert
+EMAIL_03@DOMAIN,Atmospheric physics,advanced
+EMAIL_03@DOMAIN,Optical design,advanced
+EMAIL_03@DOMAIN,Agile delivery,beginner
+EMAIL_03@DOMAIN,Linux administration,advanced
+EMAIL_04@DOMAIN,Cryogenic systems,expert
+EMAIL_04@DOMAIN,Thermal modelling,intermediate
+EMAIL_04@DOMAIN,Finite element analysis,expert
+EMAIL_04@DOMAIN,Mechanism design,expert
+EMAIL_04@DOMAIN,Precision machining,expert
+EMAIL_04@DOMAIN,Agile delivery,intermediate
+EMAIL_04@DOMAIN,Statistical analysis,advanced
+EMAIL_05@DOMAIN,Planetary science,advanced
+EMAIL_05@DOMAIN,Solar physics,expert
+EMAIL_05@DOMAIN,Space weather,expert
+EMAIL_05@DOMAIN,Instrument calibration,advanced
+EMAIL_05@DOMAIN,Machine learning,advanced
+EMAIL_05@DOMAIN,Agile delivery,advanced
+EMAIL_05@DOMAIN,Python,intermediate
+EMAIL_06@DOMAIN,Parts procurement,advanced
+EMAIL_06@DOMAIN,Cleanroom practice,advanced
+EMAIL_06@DOMAIN,Verification and validation,expert
+EMAIL_06@DOMAIN,Model-based systems engineering,expert
+EMAIL_06@DOMAIN,Linux administration,intermediate
+EMAIL_06@DOMAIN,Statistical analysis,intermediate
+EMAIL_07@DOMAIN,Anomaly investigation,intermediate
+EMAIL_07@DOMAIN,Mission planning,intermediate
+EMAIL_07@DOMAIN,Telemetry and telecommand,beginner
+EMAIL_07@DOMAIN,Unit testing,advanced
+EMAIL_07@DOMAIN,SQL,intermediate
+EMAIL_07@DOMAIN,Statistical analysis,intermediate
+EMAIL_07@DOMAIN,Python,intermediate
+EMAIL_08@DOMAIN,Real-time operating systems,advanced
+EMAIL_08@DOMAIN,SQL,intermediate
+EMAIL_08@DOMAIN,Linux administration,expert
+EMAIL_08@DOMAIN,Analogue electronics,advanced
+EMAIL_08@DOMAIN,Git,intermediate
+EMAIL_08@DOMAIN,Agile delivery,expert
+EMAIL_08@DOMAIN,Statistical analysis,beginner
+EMAIL_09@DOMAIN,Quality assurance,expert
+EMAIL_09@DOMAIN,Cleanroom practice,advanced
+EMAIL_09@DOMAIN,Instrument calibration,expert
+EMAIL_09@DOMAIN,Detector characterisation,intermediate
+EMAIL_09@DOMAIN,Planetary science,beginner
+EMAIL_09@DOMAIN,Systems architecture,advanced
+EMAIL_09@DOMAIN,Statistical analysis,beginner
+EMAIL_09@DOMAIN,Linux administration,expert
+EMAIL_10@DOMAIN,CAD modelling,beginner
+EMAIL_10@DOMAIN,Cryogenic systems,beginner
+EMAIL_10@DOMAIN,Finite element analysis,intermediate
+EMAIL_10@DOMAIN,Precision machining,intermediate
+EMAIL_10@DOMAIN,Python,advanced
+EMAIL_10@DOMAIN,Linux administration,intermediate
+EMAIL_11@DOMAIN,Remote sensing analysis,intermediate
+EMAIL_11@DOMAIN,Orbital mechanics,intermediate
+EMAIL_11@DOMAIN,Planetary science,beginner
+EMAIL_11@DOMAIN,Solar physics,intermediate
+EMAIL_11@DOMAIN,Linux administration,advanced
+EMAIL_11@DOMAIN,Python,intermediate
+EMAIL_12@DOMAIN,Systems architecture,intermediate
+EMAIL_12@DOMAIN,Cleanroom practice,advanced
+EMAIL_12@DOMAIN,Interface control,intermediate
+EMAIL_12@DOMAIN,Configuration management,beginner
+EMAIL_12@DOMAIN,Agile delivery,beginner
+EMAIL_12@DOMAIN,Project planning,beginner
+EMAIL_13@DOMAIN,C++,intermediate
+EMAIL_13@DOMAIN,Real-time operating systems,intermediate
+EMAIL_13@DOMAIN,Mission planning,intermediate
+EMAIL_13@DOMAIN,Ground station operations,intermediate
+EMAIL_13@DOMAIN,Git,beginner
+EMAIL_13@DOMAIN,Linux administration,expert
+EMAIL_14@DOMAIN,Mission operations,intermediate
+EMAIL_14@DOMAIN,TypeScript,intermediate
+EMAIL_14@DOMAIN,Java,advanced
+EMAIL_14@DOMAIN,Electromagnetic compatibility,beginner
+EMAIL_14@DOMAIN,Power systems,intermediate
+EMAIL_14@DOMAIN,SQL,beginner
+EMAIL_14@DOMAIN,Statistical analysis,expert
+EMAIL_14@DOMAIN,Agile delivery,beginner
+EMAIL_15@DOMAIN,Optical design,advanced
+EMAIL_15@DOMAIN,Space weather,intermediate
+EMAIL_15@DOMAIN,Optical alignment,advanced
+EMAIL_15@DOMAIN,Orbital mechanics,advanced
+EMAIL_15@DOMAIN,Atmospheric physics,beginner
+EMAIL_15@DOMAIN,Solar physics,advanced
+EMAIL_15@DOMAIN,Git,beginner
+EMAIL_15@DOMAIN,Python,intermediate
+EMAIL_16@DOMAIN,Thermal modelling,intermediate
+EMAIL_16@DOMAIN,Finite element analysis,expert
+EMAIL_16@DOMAIN,Heat pipe design,advanced
+EMAIL_16@DOMAIN,Vibration testing,intermediate
+EMAIL_16@DOMAIN,Thermal vacuum testing,beginner
+EMAIL_16@DOMAIN,Cryogenic systems,intermediate
+EMAIL_16@DOMAIN,Python,intermediate
+EMAIL_16@DOMAIN,Project planning,intermediate
+EMAIL_17@DOMAIN,Data visualisation,intermediate
+EMAIL_17@DOMAIN,Image processing,advanced
+EMAIL_17@DOMAIN,Data pipelines,advanced
+EMAIL_17@DOMAIN,Planetary science,advanced
+EMAIL_17@DOMAIN,Machine learning,expert
+EMAIL_17@DOMAIN,Solar physics,intermediate
+EMAIL_17@DOMAIN,Statistical analysis,beginner
+EMAIL_17@DOMAIN,Project planning,intermediate
+EMAIL_18@DOMAIN,Project planning,intermediate
+EMAIL_18@DOMAIN,Model-based systems engineering,intermediate
+EMAIL_18@DOMAIN,Agile delivery,advanced
+EMAIL_18@DOMAIN,Quality assurance,beginner
+EMAIL_18@DOMAIN,Risk analysis,advanced
+EMAIL_18@DOMAIN,Stakeholder management,beginner
+EMAIL_18@DOMAIN,Python,intermediate
+EMAIL_19@DOMAIN,C++,intermediate
+EMAIL_19@DOMAIN,Real-time operating systems,intermediate
+EMAIL_19@DOMAIN,TypeScript,advanced
+EMAIL_19@DOMAIN,Continuous integration,intermediate
+EMAIL_19@DOMAIN,Linux administration,intermediate
+EMAIL_19@DOMAIN,Git,intermediate
+EMAIL_20@DOMAIN,Python,beginner
+EMAIL_20@DOMAIN,PCB design,beginner
+EMAIL_20@DOMAIN,Linux administration,beginner
+EMAIL_20@DOMAIN,Radiation effects,advanced
+EMAIL_20@DOMAIN,Git,intermediate
+EMAIL_21@DOMAIN,Remote sensing analysis,beginner
+EMAIL_21@DOMAIN,Planetary science,intermediate
+EMAIL_21@DOMAIN,Data visualisation,advanced
+EMAIL_21@DOMAIN,Instrument calibration,intermediate
+EMAIL_21@DOMAIN,Space weather,intermediate
+EMAIL_21@DOMAIN,Linux administration,advanced
+EMAIL_21@DOMAIN,Agile delivery,beginner
+EMAIL_22@DOMAIN,Thermal vacuum testing,advanced
+EMAIL_22@DOMAIN,Precision machining,intermediate
+EMAIL_22@DOMAIN,Thermal modelling,intermediate
+EMAIL_22@DOMAIN,Vibration testing,advanced
+EMAIL_22@DOMAIN,Cryogenic systems,advanced
+EMAIL_22@DOMAIN,Git,expert
+EMAIL_22@DOMAIN,Statistical analysis,intermediate
+EMAIL_23@DOMAIN,Remote sensing analysis,beginner
+EMAIL_23@DOMAIN,Planetary science,expert
+EMAIL_23@DOMAIN,Machine learning,beginner
+EMAIL_23@DOMAIN,Space weather,beginner
+EMAIL_23@DOMAIN,Instrument calibration,beginner
+EMAIL_23@DOMAIN,Python,intermediate
+EMAIL_23@DOMAIN,Agile delivery,intermediate
+EMAIL_24@DOMAIN,Agile delivery,intermediate
+EMAIL_24@DOMAIN,Requirements engineering,advanced
+EMAIL_24@DOMAIN,Project planning,advanced
+EMAIL_24@DOMAIN,Parts procurement,advanced
+EMAIL_24@DOMAIN,Interface control,beginner
+EMAIL_24@DOMAIN,Systems architecture,beginner
+EMAIL_24@DOMAIN,Statistical analysis,advanced
+EMAIL_24@DOMAIN,Linux administration,intermediate
+EMAIL_25@DOMAIN,Unit testing,intermediate
+EMAIL_25@DOMAIN,Linux administration,intermediate
+EMAIL_25@DOMAIN,Java,intermediate
+EMAIL_25@DOMAIN,Rust,expert
+EMAIL_25@DOMAIN,Python,intermediate
+EMAIL_25@DOMAIN,Mission operations,advanced
+EMAIL_25@DOMAIN,Project planning,intermediate
+EMAIL_25@DOMAIN,Agile delivery,advanced
