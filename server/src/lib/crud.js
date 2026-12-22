@@ -1,4 +1,4 @@
-const { pool, newId } = require('../db')
+const { pool, newId } = require('../../db')
 const { h, OWNED_TABLES, canEdit, getRow, insertRow, updateRow, editable } = require('./helpers')
 const { requireAuth } = require('./middleware')
 const { checkName } = require('./names')

@@ -3,6 +3,7 @@ import axios from 'axios'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import Alert from '../components/Alert'
+import DeleteButton from '../components/DeleteButton'
 import { matchesSlug, normalizeTeamName, teamNameError, teamPath, teamSlug } from '../teamNames'
 import { LEVELS, LEVEL_CHIP, LEVEL_COLOR, RANK, type Level } from '../levels'
 
@@ -200,6 +201,7 @@ function TeamDetailsForm({ team, onSaved, onError, onCancel }: {
     onError: (msg: Message) => void
     onCancel: () => void
 }) {
+    const navigate = useNavigate()
     const [name, setName] = useState(team.name)
     const [description, setDescription] = useState(team.description ?? '')
     const [saving, setSaving] = useState(false)
@@ -256,6 +258,16 @@ function TeamDetailsForm({ team, onSaved, onError, onCancel }: {
                 <button type="submit" disabled={!changed || saving || !!nameError} className={button}>
                     {saving ? 'Saving…' : 'Save'}
                 </button>
+            </div>
+            <div className="border-t border-slate-200 pt-4">
+                <DeleteButton
+                    label="Delete team"
+                    warning={`“${team.name}” will be deleted and its members removed from it. Its projects are kept, with no team.`}
+                    onDelete={async () => {
+                        await axios.delete(`/api/teams/${team.id}`)
+                        navigate('/my-team', { state: { message: { text: `Team “${team.name}” deleted.`, type: 'success' } } })
+                    }}
+                />
             </div>
         </form>
     )

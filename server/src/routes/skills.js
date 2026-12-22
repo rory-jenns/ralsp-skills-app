@@ -1,7 +1,7 @@
 const express = require('express')
-const { pool } = require('../db')
-const { h, likePattern } = require('./helpers')
-const { getOne, createRecord, updateRecord, deleteRecord } = require('./crud')
+const { pool } = require('../../db')
+const { h, likePattern } = require('../lib/helpers')
+const { getOne, createRecord, updateRecord, deleteRecord } = require('../lib/crud')
 
 const router = express.Router()
 

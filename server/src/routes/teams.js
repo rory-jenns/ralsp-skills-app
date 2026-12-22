@@ -1,11 +1,11 @@
 const express = require('express')
-const { pool } = require('../db')
-const { USER_COLS } = require('./config')
-const { h, canEdit, getRow } = require('./helpers')
-const { requireAuth } = require('./middleware')
-const { getOne, createRecord, updateRecord, deleteRecord } = require('./crud')
+const { pool } = require('../../db')
+const { USER_COLS } = require('../lib/config')
+const { h, canEdit, getRow } = require('../lib/helpers')
+const { requireAuth } = require('../lib/middleware')
+const { getOne, createRecord, updateRecord, deleteRecord } = require('../lib/crud')
 
-const { PROJECT_SELECT } = require('./projectSkills')
+const { PROJECT_SELECT } = require('../lib/projectSkills')
 
 const router = express.Router()
 

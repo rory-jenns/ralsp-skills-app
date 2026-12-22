@@ -10,6 +10,10 @@ interface Metrics {
     projects: number
 }
 
+// From GET /api/stats/skills: a skill's score and how many projects add to it
+type SkillCount = { skill_id: string; name: string; score: number; projects: number }
+type SkillStats = { requested: SkillCount[]; missing: SkillCount[] }
+
 const cards = [
     { label: 'Teams', field: 'teams', accent: 'from-sky-500 to-indigo-500' },
     { label: 'Users', field: 'users', accent: 'from-emerald-500 to-teal-500' },
@@ -19,7 +23,7 @@ const cards = [
 
 export default function Home() {
     const [metrics, setMetrics] = useState<Metrics | null>(null)
-    const [topSkills, setTopSkills] = useState<string[]>([])
+    const [skillStats, setSkillStats] = useState<SkillStats | null>(null)
     // Reload when sign-in completes: the user count needs the auth header, which is set after first render
     const userId = useAuth().user?.id
 
@@ -29,8 +33,9 @@ export default function Home() {
             // Listing users needs sign-in: signed-out visitors see "-" for the user count
             axios.get('/api/users').catch(() => ({ data: null })),
             axios.get('/api/skills'),
-            axios.get('/api/projects')
-        ]).then(([teams, users, skills, projects]) => {
+            axios.get('/api/projects'),
+            axios.get('/api/stats/skills', { params: { limit: 8 } }),
+        ]).then(([teams, users, skills, projects, stats]) => {
             setMetrics({
                 teams: teams.data.length,
                 users: users.data ? users.data.length : null,
@@ -38,21 +43,7 @@ export default function Home() {
                 projects: projects.data.length
             })
 
-            const counts: Record<string, number> = {}
-            const skillMap: Record<string, string> = {}
-            skills.data.forEach((skill: any) => {
-                skillMap[skill.id] = skill.name
-            })
-            projects.data.forEach((project: any) => {
-                project.required_skills?.forEach((req: any) => {
-                    counts[req.skill_id] = (counts[req.skill_id] || 0) + 1
-                })
-            })
-            const sorted = Object.entries(counts)
-                .sort((a, b) => b[1] - a[1])
-                .slice(0, 6)
-                .map(([skillId]) => skillMap[skillId] || skillId)
-            setTopSkills(sorted)
+            setSkillStats(stats.data)
         })
     }, [userId])
 
@@ -86,20 +77,23 @@ export default function Home() {
             </section>
 
             <section className="grid gap-6 lg:grid-cols-[1.4fr_0.8fr]">
-                <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                    <div className="flex items-center justify-between gap-4">
-                        <div>
-                            <h2 className="text-2xl font-semibold text-slate-900">Top needed skills</h2>
-                            <p className="mt-1 text-slate-500">From active project requirements.</p>
-                        </div>
-                    </div>
-                    <div className="mt-6 flex flex-wrap gap-3">
-                        {topSkills.length > 0 ? topSkills.map(skill => (
-                            <span key={skill} className="rounded-full bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 shadow-sm">{skill}</span>
-                        )) : (
-                            <span className="text-slate-500">Loading top skills...</span>
-                        )}
-                    </div>
+                <div className="grid gap-6 md:grid-cols-2">
+                    <SkillRanking
+                        title="Top requested skills"
+                        description="Score: the sum of the levels projects require it at (beginner 1 … expert 4)."
+                        skills={skillStats?.requested}
+                        chip="bg-slate-100 text-slate-700"
+                        badge="bg-white text-slate-600"
+                        empty="No project requires a skill yet."
+                    />
+                    <SkillRanking
+                        title="Top missing skills"
+                        description="Score: for each project, how many levels its team’s best member falls short of the required level (no one = 0). Projects without a team count too."
+                        skills={skillStats?.missing}
+                        chip="bg-rose-50 text-rose-800 ring-1 ring-rose-200"
+                        badge="bg-white text-rose-700"
+                        empty="Every project’s team covers its required skills."
+                    />
                 </div>
 
                 <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -120,6 +114,37 @@ export default function Home() {
                     </div>
                 </div>
             </section>
+        </div>
+    )
+}
+
+// A ranked list of skills with their scores (the chip's number; the tooltip adds the project count), for the dashboard
+function SkillRanking({ title, description, skills, chip, badge, empty }: {
+    title: string
+    description: string
+    skills: SkillCount[] | undefined
+    chip: string
+    badge: string
+    empty: string
+}) {
+    return (
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-2xl font-semibold text-slate-900">{title}</h2>
+            <p className="mt-1 text-sm text-slate-500">{description}</p>
+            <div className="mt-6 flex flex-wrap gap-2">
+                {!skills && <span className="text-slate-500">Loading…</span>}
+                {skills?.length === 0 && <span className="text-slate-500">{empty}</span>}
+                {skills?.map(s => (
+                    <span
+                        key={s.skill_id}
+                        title={`Score ${s.score}, from ${s.projects} project${s.projects === 1 ? '' : 's'}`}
+                        className={`flex items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-sm font-medium shadow-sm ${chip}`}
+                    >
+                        {s.name}
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${badge}`}>{s.score}</span>
+                    </span>
+                ))}
+            </div>
         </div>
     )
 }

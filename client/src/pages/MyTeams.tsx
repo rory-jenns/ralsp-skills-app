@@ -3,6 +3,7 @@ import axios from 'axios'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth'
 import Alert from '../components/Alert'
+import { useFlash } from '../flash'
 import { teamPath } from '../teamNames'
 
 type Team = { id: string; name: string; description?: string | null; owner_id?: string | null; member_count: number }
@@ -15,6 +16,7 @@ export default function MyTeams() {
     const auth = useAuth()
     const [teams, setTeams] = useState<MyTeam[] | null>(null)
     const [error, setError] = useState<string | null>(null)
+    const flash = useFlash()
 
     useEffect(() => {
         const userId = auth.user?.id
@@ -56,6 +58,7 @@ export default function MyTeams() {
                 </Link>
             </div>
 
+            <Alert type={flash?.type} message={flash?.text ?? null} />
             <Alert type="error" message={error} />
             {teams === null && !error && <p className="text-slate-500">Loading…</p>}
             {teams?.length === 0 && (

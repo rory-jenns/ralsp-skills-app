@@ -256,6 +256,14 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
                 ],
             },
         ],
+    },    {
+        group: 'Stats',
+        endpoints: [
+            {
+                method: 'GET', path: '/api/stats/skills', description: 'Top skills by requested score (sum of required levels) and missing score (sum of shortfalls below the team’s best level)',
+                fields: [{ name: 'limit', in: 'query', placeholder: '6 (1–100)' }],
+            },
+        ],
     },
 ]
 

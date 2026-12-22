@@ -137,7 +137,7 @@ async function api(method, path, { token, body, headers = {}, rawBody } = {}) {
 let userCount = 0
 async function makeUser({ name, email, role = 'user' } = {}) {
     const { newId } = require('../db')
-    const { signToken } = require('../src/helpers')
+    const { signToken } = require('../src/lib/helpers')
     userCount++
     const row = {
         id: newId(),

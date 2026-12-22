@@ -1,6 +1,6 @@
 const express = require('express')
-const { h, listAll } = require('./helpers')
-const { createRecord, deleteRecord } = require('./crud')
+const { h, listAll } = require('../lib/helpers')
+const { createRecord, deleteRecord } = require('../lib/crud')
 
 const router = express.Router()
 

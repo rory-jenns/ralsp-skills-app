@@ -1,4 +1,4 @@
-const { pool } = require('../db')
+const { pool } = require('../../db')
 
 // Extra rules for the name column, per table. Team pages are addressed by name: /my-team/<slug>,
 // where the slug is the name with spaces replaced by hyphens (see src/teamNames.ts, which mirrors this).

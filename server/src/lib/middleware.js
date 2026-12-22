@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken')
-const { pool } = require('../db')
+const { pool } = require('../../db')
 const { JWT_SECRET, FRONTEND_ORIGIN, USER_COLS, TOKEN_TTL } = require('./config')
 
 // Same origin check as before. This is not authentication: any client can set these headers.

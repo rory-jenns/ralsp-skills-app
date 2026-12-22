@@ -133,6 +133,16 @@ describe('DELETE /api/teams/:id', () => {
         assert.equal((await api('GET', `/api/teams/${team.id}`)).status, 404)
     })
 
+    it('removes its memberships but keeps its projects, with no team', async () => {
+        const lead = await makeUser()
+        const team = await createTeam(lead)
+        await query('INSERT INTO user_teams (user_id, team_id) VALUES ($1, $2)', [lead.id, team.id])
+        await query("INSERT INTO projects (id, name, owner_team_id) VALUES ('p1', 'Mission', $1)", [team.id])
+        assert.equal((await api('DELETE', `/api/teams/${team.id}`, { token: lead.token })).status, 200)
+        assert.equal((await query('SELECT * FROM user_teams')).length, 0)
+        assert.deepEqual(await query('SELECT id, owner_team_id FROM projects'), [{ id: 'p1', owner_team_id: null }])
+    })
+
     it('forbids other users', async () => {
         const team = await createTeam(await makeUser())
         const other = await makeUser()

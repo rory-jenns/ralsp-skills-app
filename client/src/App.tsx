@@ -11,6 +11,7 @@ import ProjectCreate from './pages/ProjectCreate'
 import ProjectPage from './pages/ProjectPage'
 import UserProfile from './pages/UserProfile'
 import Users from './pages/Users'
+import Projects from './pages/Projects'
 import UseAPI from './pages/useAPI'
 import GitHubCallback from './pages/GitHubCallback'
 import { AuthProvider, useAuth } from './auth'
@@ -40,6 +41,7 @@ export default function App() {
                     ['/', 'Home'],
                     ['/skills', 'All skills'],
                     ['/my-skills', 'My skills'],
+                    ['/projects', 'Projects'],
                     ...(auth.user ? [['/my-team', 'My teams'], ['/users', 'Users']] : []),
                     ...(canSeeApiPage(auth.user) ? [['/use_api', 'API']] : []),
                 ].map(([to, label]) => (
@@ -134,6 +136,7 @@ export default function App() {
                             <Route path="/project/create" element={<ProjectCreate />} />
                             <Route path="/project/:id" element={<ProjectPage />} />
                             <Route path="/users" element={<Users />} />
+                            <Route path="/projects" element={<Projects />} />
                             <Route path="/user/:id" element={<UserProfile />} />
                             <Route path="/use_api" element={<ApiPage />} />
                             <Route path="/auth/github/callback" element={<GitHubCallback />} />

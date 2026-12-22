@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import axios from 'axios'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import Alert from '../components/Alert'
+import DeleteButton from '../components/DeleteButton'
 import { teamPath } from '../teamNames'
 import { LEVEL_CHIP, RANK, type Level } from '../levels'
 import SkillRequirementsPicker, { type Category, type Requirement as Draft, type Skill } from '../components/SkillRequirementsPicker'
@@ -19,6 +20,9 @@ type Project = {
     created_at: string
     updated_at: string
 }
+// Required skills shown before "Show N more"
+const TOP_SKILLS = 5
+
 type Owner = { id: string; name: string | null }
 type Message = { text: string; type: 'error' | 'success' } | null
 type Details = {
@@ -48,6 +52,9 @@ export default function ProjectPage() {
     const [message, setMessage] = useState<Message>(null)
     const [editing, setEditing] = useState(false)
     const [editingSkills, setEditingSkills] = useState(false)
+    const [showAllSkills, setShowAllSkills] = useState(false)
+    // The team's member count, loaded with the team (null while unknown)
+    const [headcount, setHeadcount] = useState<number | null>(null)
     const [transferring, setTransferring] = useState(false)
     const signedIn = Boolean(auth.user)
 
@@ -73,13 +80,21 @@ export default function ProjectPage() {
         load().catch(err => setError(err?.response?.status === 404 ? 'Project not found.' : 'Failed to load this project.'))
     }, [id, signedIn])
 
+    const teamId = details?.team?.id
+    useEffect(() => {
+        setHeadcount(null)
+        if (!teamId) return
+        axios.get(`/api/teams/${teamId}/members`).then(res => setHeadcount(res.data.length), () => setHeadcount(null))
+    }, [teamId])
+
     if (error) return <Alert type="error" message={error} />
     if (!details) return <p className="text-slate-500">Loading…</p>
 
     const { project, team, owner, skills, skillNames } = details
     // Mirrors the API's rule (canEdit): the owner or an admin
     const canManage = Boolean(auth.user && (auth.user.role === 'admin' || auth.user.id === project.owner_id))
-    const updateProject = (next: Project, nextOwner = owner) => setDetails({ ...details, project: next, owner: nextOwner })
+    const updateProject = (next: Project, nextOwner = owner, nextTeam = team) =>
+        setDetails({ ...details, project: next, owner: nextOwner, team: nextTeam })
     const required = [...(project.required_skills || [])].sort(
         (a, b) => (RANK[b.min_level] ?? 0) - (RANK[a.min_level] ?? 0) ||
             (skillNames.get(a.skill_id) ?? '').localeCompare(skillNames.get(b.skill_id) ?? ''),
@@ -93,8 +108,9 @@ export default function ProjectPage() {
                 {editing ? (
                     <EditProject
                         project={project}
-                        onSaved={next => {
-                            updateProject(next)
+                        team={team}
+                        onSaved={(next, nextTeam) => {
+                            updateProject(next, owner, nextTeam)
                             setEditing(false)
                             setMessage({ text: 'Project updated.', type: 'success' })
                         }}
@@ -120,7 +136,10 @@ export default function ProjectPage() {
                 <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
                     <dt className="text-slate-500">Team</dt>
                     <dd>{team
-                        ? <Link to={teamPath(team.name)} className="text-blue-700 hover:underline">{team.name}</Link>
+                        ? <>
+                            <Link to={teamPath(team.name)} className="text-blue-700 hover:underline">{team.name}</Link>
+                            {headcount !== null && <span className="text-slate-500"> · {headcount} {headcount === 1 ? 'person' : 'people'}</span>}
+                        </>
                         : <span className="text-slate-500">None</span>}
                     </dd>
                     {signedIn && (
@@ -185,7 +204,8 @@ export default function ProjectPage() {
                     <p className="p-4 text-sm text-slate-500">No required skills.</p>
                 ) : (
                     <ul className="divide-y divide-slate-200">
-                        {required.map(r => (
+                        {/* Highest levels first; only the top TOP_SKILLS until "Show all" */}
+                        {(showAllSkills ? required : required.slice(0, TOP_SKILLS)).map(r => (
                             <li key={r.skill_id} className="flex items-center justify-between gap-3 px-4 py-2.5">
                                 <span className="text-slate-900">{skillNames.get(r.skill_id) ?? 'Deleted skill'}</span>
                                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${LEVEL_CHIP[r.min_level] ?? 'bg-slate-100 text-slate-700'}`}>
@@ -193,6 +213,18 @@ export default function ProjectPage() {
                                 </span>
                             </li>
                         ))}
+                        {required.length > TOP_SKILLS && (
+                            <li className="px-4 py-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAllSkills(v => !v)}
+                                    aria-expanded={showAllSkills}
+                                    className="text-sm text-blue-700 hover:underline"
+                                >
+                                    {showAllSkills ? 'Show only the top 5' : `Show ${required.length - TOP_SKILLS} more`}
+                                </button>
+                            </li>
+                        )}
                     </ul>
                 )}
             </section>
@@ -200,21 +232,48 @@ export default function ProjectPage() {
     )
 }
 
-// Name and summary form. Saves through PUT /api/projects/:id, which only the owner or an admin may call.
-function EditProject({ project, onSaved, onCancel }: { project: Project; onSaved: (p: Project) => void; onCancel: () => void }) {
+type TeamOption = { id: string; name: string; owner_id?: string | null }
+
+// Name, summary and team form. Saves through PUT /api/projects/:id, which only the owner or an admin may call.
+// A project has at most one team. As on the create form, the choices are the teams you lead or belong to (admins:
+// every team), plus the project's current team so it can be kept.
+function EditProject({ project, team, onSaved, onCancel }: {
+    project: Project
+    team: { id: string; name: string } | null
+    onSaved: (p: Project, team: { id: string; name: string } | null) => void
+    onCancel: () => void
+}) {
+    const auth = useAuth()
+    const navigate = useNavigate()
     const [name, setName] = useState(project.name)
     const [summary, setSummary] = useState(project.summary ?? '')
+    const [teamId, setTeamId] = useState(project.owner_team_id ?? '')
+    const [teams, setTeams] = useState<TeamOption[]>(team ? [team] : [])
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
-    const changed = name.trim() !== project.name || summary !== (project.summary ?? '')
+    const changed = name.trim() !== project.name || summary !== (project.summary ?? '') || teamId !== (project.owner_team_id ?? '')
+
+    useEffect(() => {
+        const userId = auth.user?.id
+        if (!userId) return
+        Promise.all([axios.get('/api/teams'), axios.get(`/api/users/${userId}/teams`)])
+            .then(([all, mine]) => {
+                const memberOf = new Set((mine.data as TeamOption[]).map(t => t.id))
+                const isAdmin = auth.user?.role === 'admin'
+                setTeams((all.data as TeamOption[])
+                    .filter(t => isAdmin || t.owner_id === userId || memberOf.has(t.id) || t.id === project.owner_team_id)
+                    .sort((a, b) => a.name.localeCompare(b.name)))
+            })
+            .catch(() => setError('Failed to load teams; only the current team can be kept.'))
+    }, [auth.user?.id, auth.user?.role, project.owner_team_id])
 
     const save = async (e: React.FormEvent) => {
         e.preventDefault()
         setSaving(true)
         setError(null)
         try {
-            const res = await axios.put(`/api/projects/${project.id}`, { name, summary })
-            onSaved(res.data)
+            const res = await axios.put(`/api/projects/${project.id}`, { name, summary, owner_team_id: teamId || null })
+            onSaved(res.data, teams.find(t => t.id === teamId) ?? null)
         } catch (err) {
             setError(apiError(err, 'Failed to save the project.'))
             setSaving(false)
@@ -233,11 +292,29 @@ function EditProject({ project, onSaved, onCancel }: { project: Project; onSaved
                 Summary
                 <textarea value={summary} onChange={e => setSummary(e.target.value)} rows={4} className={`${input} mt-1`} />
             </label>
+            <label className="block text-sm font-medium text-slate-700">
+                Team working on it
+                <select value={teamId} onChange={e => setTeamId(e.target.value)} className={`${input} mt-1`}>
+                    <option value="">No team</option>
+                    {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+                <span className="mt-1 block text-xs font-normal text-slate-500">A project has one team. Only teams you lead or belong to are listed.</span>
+            </label>
             <div className="flex justify-end gap-2">
                 <button type="button" onClick={onCancel} className={quietButton}>Cancel</button>
                 <button type="submit" disabled={saving || !name.trim() || !changed} className={button}>
                     {saving ? 'Saving…' : 'Save'}
                 </button>
+            </div>
+            <div className="border-t border-slate-200 pt-4">
+                <DeleteButton
+                    label="Delete project"
+                    warning={`“${project.name}” and its required skills will be deleted.`}
+                    onDelete={async () => {
+                        await axios.delete(`/api/projects/${project.id}`)
+                        navigate('/projects', { state: { message: { text: `Project “${project.name}” deleted.`, type: 'success' } } })
+                    }}
+                />
             </div>
         </form>
     )

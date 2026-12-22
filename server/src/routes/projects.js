@@ -1,11 +1,11 @@
 const express = require('express')
-const { pool, newId } = require('../db')
-const { LEVEL_RANK, USER_COLS } = require('./config')
-const { h, publicUser, canEdit, getRow, insertRow, updateRow, editable, inTransaction } = require('./helpers')
-const { requireAuth } = require('./middleware')
-const { updateRecord, deleteRecord } = require('./crud')
-const { checkName } = require('./names')
-const { PROJECT_SELECT, getProject, checkRequirements, replaceProjectSkills, LEVEL_LIST } = require('./projectSkills')
+const { pool, newId } = require('../../db')
+const { LEVEL_RANK, USER_COLS } = require('../lib/config')
+const { h, publicUser, canEdit, getRow, insertRow, updateRow, editable, inTransaction } = require('../lib/helpers')
+const { requireAuth } = require('../lib/middleware')
+const { updateRecord, deleteRecord } = require('../lib/crud')
+const { checkName } = require('../lib/names')
+const { PROJECT_SELECT, getProject, checkRequirements, replaceProjectSkills, touchProject, LEVEL_LIST } = require('../lib/projectSkills')
 
 const router = express.Router()
 
@@ -56,7 +56,6 @@ async function editableProject(req, res) {
     }
     return project
 }
-const touch = (db, projectId) => db.query('UPDATE projects SET updated_at = now() WHERE id = $1', [projectId])
 
 // Transfer ownership: the owner or an admin hands the project to another user, who can then edit it.
 // owner_id isn't in EDITABLE, so it can't be set through create or a plain update.
@@ -95,7 +94,7 @@ router.put('/api/projects/:id/skills', requireAuth, h(async (req, res) => {
     if (required.error) return res.status(400).json({ error: required.error })
     const updated = await inTransaction(async db => {
         await replaceProjectSkills(db, project.id, required.list)
-        await touch(db, project.id)
+        await touchProject(db, project.id)
         return getProject(project.id, db)
     })
     res.json(updated)
@@ -113,7 +112,7 @@ router.post('/api/projects/:id/skills', requireAuth, h(async (req, res) => {
     await inTransaction(async db => {
         await db.query('INSERT INTO project_skills (id, project_id, skill_id, level) VALUES ($1, $2, $3, $4)',
             [newId(), project.id, r.skill_id, r.min_level])
-        await touch(db, project.id)
+        await touchProject(db, project.id)
     })
     res.status(201).json(r)
 }))
@@ -127,7 +126,7 @@ router.put('/api/projects/:id/skills/:skillId', requireAuth, h(async (req, res) 
     const rowCount = await inTransaction(async db => {
         const result = await db.query('UPDATE project_skills SET level = $1 WHERE project_id = $2 AND skill_id = $3',
             [min_level, project.id, req.params.skillId])
-        if (result.rowCount) await touch(db, project.id)
+        if (result.rowCount) await touchProject(db, project.id)
         return result.rowCount
     })
     if (!rowCount) return res.status(404).json({ error: 'The project does not require this skill' })
@@ -141,7 +140,7 @@ router.delete('/api/projects/:id/skills/:skillId', requireAuth, h(async (req, re
     const rowCount = await inTransaction(async db => {
         const result = await db.query('DELETE FROM project_skills WHERE project_id = $1 AND skill_id = $2',
             [project.id, req.params.skillId])
-        if (result.rowCount) await touch(db, project.id)
+        if (result.rowCount) await touchProject(db, project.id)
         return result.rowCount
     })
     if (!rowCount) return res.status(404).json({ error: 'The project does not require this skill' })

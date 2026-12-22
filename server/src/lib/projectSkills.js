@@ -1,4 +1,4 @@
-const { pool, newId } = require('../db')
+const { pool, newId } = require('../../db')
 const { LEVEL_RANK } = require('./config')
 
 // A project's required skills live in project_skills (one row per skill, unique per project). The API keeps
@@ -52,4 +52,7 @@ async function replaceProjectSkills(db, projectId, list) {
     }
 }
 
-module.exports = { PROJECT_SELECT, getProject, checkRequirements, replaceProjectSkills, LEVEL_LIST }
+// Marks a project as changed (its required skills live in another table, so updateRow doesn't do it)
+const touchProject = (db, projectId) => db.query('UPDATE projects SET updated_at = now() WHERE id = $1', [projectId])
+
+module.exports = { PROJECT_SELECT, getProject, checkRequirements, replaceProjectSkills, touchProject, LEVEL_LIST }

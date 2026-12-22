@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken')
-const { pool } = require('../db')
+const { pool } = require('../../db')
 const { JWT_SECRET, USER_COLS, TOKEN_TTL } = require('./config')
 
 // Wraps async handlers so errors reach the error handler (Express 4 doesn't do this itself)

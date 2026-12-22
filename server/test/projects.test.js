@@ -91,6 +91,21 @@ describe('PUT /api/projects/:id', () => {
     })
 })
 
+describe('PUT /api/projects/:id team', () => {
+    it('sets, changes and clears the one team working on a project', async () => {
+        await query("INSERT INTO teams (id, name) VALUES ('t1', 'Alpha'), ('t2', 'Beta')")
+        const owner = await makeUser()
+        const project = await createProject(owner)
+        for (const owner_team_id of ['t1', 't2', null]) {
+            const res = await api('PUT', `/api/projects/${project.id}`, { token: owner.token, body: { owner_team_id } })
+            assert.equal(res.status, 200)
+            assert.equal(res.body.owner_team_id, owner_team_id)
+        }
+        const bad = await api('PUT', `/api/projects/${project.id}`, { token: owner.token, body: { owner_team_id: 'nope' } })
+        assert.equal(bad.status, 400)
+    })
+})
+
 describe('project required skills endpoints', () => {
     // A project owned by `owner` requiring Python (advanced), plus Rust and Go to add
     async function setup() {

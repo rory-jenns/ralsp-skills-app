@@ -1,8 +1,8 @@
 const express = require('express')
-const { pool, newId } = require('../db')
-const { USER_COLS, ADMIN_USER_COLS } = require('./config')
-const { h, publicUser, insertRow, updateRow } = require('./helpers')
-const { requireAuth, requireAdmin } = require('./middleware')
+const { pool, newId } = require('../../db')
+const { USER_COLS, ADMIN_USER_COLS } = require('../lib/config')
+const { h, publicUser, insertRow, updateRow } = require('../lib/helpers')
+const { requireAuth, requireAdmin } = require('../lib/middleware')
 
 const router = express.Router()
 
