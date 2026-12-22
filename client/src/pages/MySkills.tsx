@@ -302,7 +302,18 @@ export default function MySkills() {
                                 draggable
                                 onDragStart={e => { e.stopPropagation(); startSkillDrag(skill.id)(e) }}
                                 onDragEnd={clearDrag}
-                                className={`cursor-grab rounded border border-slate-200 bg-white px-2 py-1 text-sm active:cursor-grabbing ${dragSkillId === skill.id ? 'opacity-50' : ''
+                                role="button"
+                                tabIndex={0}
+                                title="Click to move back to Unregistered"
+                                aria-label={`${skill.name}: click to move back to unregistered`}
+                                onClick={() => unignoreSkill(skill.id)}
+                                onKeyDown={e => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault()
+                                        unignoreSkill(skill.id)
+                                    }
+                                }}
+                                className={`cursor-grab rounded border border-slate-200 bg-white px-2 py-1 text-sm hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:cursor-grabbing ${dragSkillId === skill.id ? 'opacity-50' : ''
                                     }`}
                             >
                                 {skill.name}
@@ -363,7 +374,7 @@ export default function MySkills() {
                         <p className="text-slate-600">
                             Drag a skill from &quot;Unregistered&quot; into a level to add it. Drop it on the &quot;Ignored&quot; box to hide it
                             without adding it. Drag between levels to change your level, and drag back to &quot;Unregistered&quot; to remove it.
-                            Or click: an unregistered skill goes to beginner, and a skill at any level goes back to unregistered.
+                            Or click: an unregistered skill goes to beginner, and an ignored skill or one at any level goes back to unregistered.
                             Drag a column header (⠿) onto another column to reorder columns.
                         </p>
                     </div>
