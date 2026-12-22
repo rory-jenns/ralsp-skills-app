@@ -103,9 +103,7 @@ export default function Home() {
                             { label: 'Projects', path: '/projects' },
                             { label: 'Teams', path: '/teams' },
                             { label: 'Users', path: '/users' },
-                            { label: 'Skills', path: '/skills' },
-                            { label: 'Categories', path: '/categories' },
-                            { label: 'Search', path: '/search' }
+                            { label: 'Skills', path: '/skills' }
                         ].map(action => (
                             <Link key={action.path} to={action.path} className="rounded-3xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100">
                                 {action.label}

@@ -39,7 +39,8 @@ const field = 'rounded border border-slate-300 bg-white px-3 py-2 text-sm'
 
 // Every project with its basic details, in the style of /users: search by name or summary, filter by status,
 // and add skills to find projects that require all of them. Public (owner names only when signed in, since
-// the users API needs sign-in). Filters live in the URL: ?q=, ?status=a,b and ?skills=id,id
+// the users API needs sign-in). Signed in, you can also filter by owner, and the text search matches owner names.
+// Filters live in the URL: ?q=, ?status=a,b, ?skills=id,id and ?owner=id
 export default function Projects() {
     const auth = useAuth()
     const [params, setParams] = useSearchParams()
@@ -53,6 +54,8 @@ export default function Projects() {
 
     const query = params.get('q') ?? ''
     const statuses = new Set((params.get('status') || '').split(',').filter(Boolean))
+    // Owner names come from /api/users, so the owner filter only applies when signed in
+    const ownerId = auth.user ? params.get('owner') ?? '' : ''
     const skillIds = (params.get('skills') || '').split(',').filter(Boolean)
 
     useEffect(() => {
@@ -105,13 +108,19 @@ export default function Projects() {
     const q = query.trim().toLowerCase()
 
     const results = (projects ?? [])
-        .filter(p => !q || p.name.toLowerCase().includes(q) || (p.summary || '').toLowerCase().includes(q))
+        .filter(p => !q || p.name.toLowerCase().includes(q) || (p.summary || '').toLowerCase().includes(q) ||
+            (p.owner_id ? owners.get(p.owner_id) ?? '' : '').toLowerCase().includes(q))
+        .filter(p => !ownerId || p.owner_id === ownerId)
         .filter(p => statuses.size === 0 || statuses.has(p.status || ''))
         .filter(p => activeSkills.every(id => p.required_skills.some(r => r.skill_id === id)))
         .sort((a, b) => a.name.localeCompare(b.name))
 
     const groups = skillGroups(skills.filter(s => !filtered.has(s.id)), categories)
-    const searching = q !== '' || statuses.size > 0 || activeSkills.length > 0
+    const searching = q !== '' || statuses.size > 0 || activeSkills.length > 0 || ownerId !== ''
+    // Owner choices: people who own at least one project, by name, with you first
+    const ownerChoices = [...new Set((projects ?? []).map(p => p.owner_id).filter((id): id is string => !!id && owners.has(id)))]
+        .map(id => ({ id, name: owners.get(id)! }))
+        .sort((a, b) => Number(b.id === auth.user?.id) - Number(a.id === auth.user?.id) || a.name.localeCompare(b.name))
 
     return (
         <div className="space-y-4">
@@ -120,7 +129,7 @@ export default function Projects() {
                     <div>
                         <h2 className="text-2xl font-bold">Projects</h2>
                         <p className="text-slate-600">
-                            Search by name or summary, filter by status, or add skills to find projects that require all of them.
+                            Search by name, summary{auth.user ? ' or owner' : ''}, filter by status{auth.user ? ' or owner' : ''}, or add skills to find projects that require all of them.
                         </p>
                     </div>
                     {auth.user && (
@@ -135,11 +144,24 @@ export default function Projects() {
                         type="search"
                         value={query}
                         onChange={e => setParam('q', e.target.value)}
-                        placeholder="Search by name or summary"
-                        aria-label="Search projects by name or summary"
+                        placeholder={auth.user ? 'Search by name, summary or owner' : 'Search by name or summary'}
+                        aria-label={auth.user ? 'Search projects by name, summary or owner' : 'Search projects by name or summary'}
                         className={`${field} md:w-72`}
                     />
                     <SkillSearch groups={groups} onPick={id => setParam('skills', [...activeSkills, id].join(','))} />
+                    {auth.user && (
+                        <select
+                            value={ownerId}
+                            onChange={e => setParam('owner', e.target.value)}
+                            aria-label="Filter by owner"
+                            className={`${field} md:w-56`}
+                        >
+                            <option value="">Any owner</option>
+                            {ownerChoices.map(o => (
+                                <option key={o.id} value={o.id}>{o.id === auth.user?.id ? `Me (${o.name})` : o.name}</option>
+                            ))}
+                        </select>
+                    )}
                     {searching && (
                         <button type="button" onClick={() => setParams(new URLSearchParams(), { replace: true })} className="text-sm text-slate-600 hover:underline md:ml-auto">
                             Clear search

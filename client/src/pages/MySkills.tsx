@@ -3,6 +3,7 @@ import axios from 'axios'
 import { useAuth } from '../auth'
 import Alert from '../components/Alert'
 import SkillCreateForms from '../components/SkillCreateForms'
+import CsvImport, { type CsvRow, type ImportResult } from '../components/CsvImport'
 
 const LEVELS = ['beginner', 'intermediate', 'advanced', 'expert'] as const
 type Level = typeof LEVELS[number]
@@ -55,6 +56,57 @@ export default function MySkills() {
     const showResult = (text: string, type: 'error' | 'success') => {
         setMessage(text)
         setMessageType(type)
+    }
+
+    // Adds or updates the user's skills from pasted CSV (`skill,level`, as in server/db_bootstrap/user_skills.csv; an
+    // email column is ignored). Unlike the project import this saves straight away: new skills are added (un-ignoring
+    // them if needed) and existing ones move to the given level. Skills not in the CSV are left alone.
+    const importSkills = async (rows: CsvRow[]): Promise<ImportResult> => {
+        const userId = auth.user?.id
+        if (!userId) return { error: 'Sign in to import skills.' }
+        if (!('skill' in rows[0]) || !('level' in rows[0])) return { error: 'The CSV needs “skill” and “level” columns.' }
+
+        const key = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
+        const byName = new Map(skills.map(s => [key(s.name), s]))
+        const warnings: string[] = []
+        const wanted = new Map<string, Level>() // skill id -> level; a later row for the same skill wins
+        rows.forEach((row, i) => {
+            const line = i + 2 // the header is line 1
+            const skill = byName.get(key(row.skill || ''))
+            const level = (row.level || '').toLowerCase() as Level
+            if (!row.skill) return warnings.push(`Line ${line}: no skill given.`)
+            if (!skill) return warnings.push(`Line ${line}: no skill called “${row.skill}”. Create it first.`)
+            if (!LEVELS.includes(level)) return warnings.push(`Line ${line}: “${row.level}” isn’t a level (${LEVELS.join(', ')}).`)
+            if (wanted.has(skill.id)) warnings.push(`Line ${line}: ${skill.name} appears more than once; using this row.`)
+            wanted.set(skill.id, level)
+        })
+        if (!wanted.size) return { error: 'No rows could be used.', warnings }
+
+        let added = 0, changed = 0, unchanged = 0
+        for (const [skillId, level] of wanted) {
+            const entry = userSkills.find(s => s.skill_id === skillId)
+            try {
+                if (entry && entry.level === level) unchanged++
+                else if (entry) {
+                    await axios.put(`/api/user-skills/${entry.id}`, { level })
+                    changed++
+                } else {
+                    if (ignoredSet.has(skillId)) await axios.delete(`/api/users/${userId}/ignored-skills/${skillId}`)
+                    await axios.post(`/api/users/${userId}/skills`, { skill_id: skillId, level })
+                    added++
+                }
+            } catch (error: any) {
+                warnings.push(`${skillName(skillId)}: ${error.response?.data?.error || 'failed to save'}.`)
+            }
+        }
+        // Reload rather than patch state, so the board matches the server even after partial failures
+        const [mine, ignoredRes] = await Promise.all([
+            axios.get(`/api/users/${userId}/skills`),
+            axios.get(`/api/users/${userId}/ignored-skills`),
+        ])
+        setUserSkills(mine.data)
+        setIgnoredIds(ignoredRes.data)
+        return { success: `Imported: ${added} added, ${changed} changed level, ${unchanged} already at that level.`, warnings }
     }
 
     const clearDrag = () => {
@@ -397,6 +449,18 @@ export default function MySkills() {
                 onCategoryCreated={category => setCategories(prev => [...prev, category])}
                 onResult={showResult}
                 skillCreatedHint="Drag it into a level to add it."
+            />
+
+            <CsvImport
+                title="Add skills from CSV"
+                actionLabel="Add skills"
+                example={['skill,level', 'Python,advanced', 'Mission planning,beginner'].join('\n')}
+                help={<>
+                    Paste CSV with a header row and the columns <code>skill</code> and <code>level</code>{' '}
+                    ({LEVELS.join(', ')}). Skills are matched by name, ignoring case. This saves straight away: new skills are
+                    added and ones you already have move to the given level. Skills not in the CSV are left as they are.
+                </>}
+                onImport={importSkills}
             />
 
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">

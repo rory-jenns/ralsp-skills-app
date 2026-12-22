@@ -6,6 +6,7 @@ const { requireAuth } = require('../lib/middleware')
 const { getOne, createRecord, updateRecord, deleteRecord } = require('../lib/crud')
 
 const { PROJECT_SELECT } = require('../lib/projectSkills')
+const { checkEmails, addMembersByEmail } = require('../lib/teamMembers')
 
 const router = express.Router()
 
@@ -138,5 +139,16 @@ router.get('/api/teams/:id/overview', requireAuth, h(async (req, res) => {
 
 router.post('/api/teams/:id/members', ...membershipHandler('add'))
 router.delete('/api/teams/:id/members/:userId', ...membershipHandler('remove'))
+
+// Add several members at once by email (the team's lead or an admin): { emails: ["a@x", ...] }
+// -> { added: [{id, name}], already: [{id, name}], not_found: [email] }. Unknown emails don't fail the request.
+router.post('/api/teams/:id/members/by-email', requireAuth, h(async (req, res) => {
+    const team = await getRow('teams', req.params.id)
+    if (!team) return res.status(404).json({ error: 'Team not found' })
+    if (!canEdit(req.user, 'teams', team)) return res.status(403).json({ error: 'Forbidden' })
+    const checked = checkEmails(req.body?.emails)
+    if (checked.error) return res.status(400).json({ error: checked.error })
+    res.json(await addMembersByEmail(team.id, checked.emails))
+}))
 
 module.exports = router

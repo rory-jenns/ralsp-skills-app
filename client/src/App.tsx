@@ -12,6 +12,7 @@ import ProjectPage from './pages/ProjectPage'
 import UserProfile from './pages/UserProfile'
 import Users from './pages/Users'
 import Projects from './pages/Projects'
+import Teams from './pages/Teams'
 import UseAPI from './pages/useAPI'
 import GitHubCallback from './pages/GitHubCallback'
 import { AuthProvider, useAuth } from './auth'
@@ -35,23 +36,38 @@ export default function App() {
         const auth = useAuth()
         const [menuOpen, setMenuOpen] = useState(false)
 
-        const NavLinks = ({ onClick }: { onClick?: () => void }) => (
+        // Personal pages first, then a divider, then the pages about everyone
+        const personal = [
+            ['/', 'Home'],
+            ['/my-skills', 'My skills'],
+            ...(auth.user ? [['/my-team', 'My teams']] : []),
+        ]
+        const shared = [
+            ['/skills', 'All skills'],
+            ['/projects', 'Projects'],
+            ['/teams', 'Teams'],
+            ...(auth.user ? [['/users', 'Users']] : []),
+            ...(canSeeApiPage(auth.user) ? [['/use_api', 'API']] : []),
+        ]
+        const renderLink = ([to, label]: string[], onClick?: () => void) => (
+            <NavLink
+                key={to}
+                to={to}
+                end={to === '/'}
+                onClick={onClick}
+                className={({ isActive }) => `px-3 py-2 rounded-md text-sm font-medium transition ${isActive ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+            >{label}</NavLink>
+        )
+        // vertical: the mobile menu, where the divider is a horizontal rule instead of a bar
+        const NavLinks = ({ onClick, vertical = false }: { onClick?: () => void; vertical?: boolean }) => (
             <>
-                {[
-                    ['/', 'Home'],
-                    ['/skills', 'All skills'],
-                    ['/my-skills', 'My skills'],
-                    ['/projects', 'Projects'],
-                    ...(auth.user ? [['/my-team', 'My teams'], ['/users', 'Users']] : []),
-                    ...(canSeeApiPage(auth.user) ? [['/use_api', 'API']] : []),
-                ].map(([to, label]) => (
-                    <NavLink
-                        key={to}
-                        to={String(to)}
-                        onClick={onClick}
-                        className={({ isActive }) => `px-3 py-2 rounded-md text-sm font-medium transition ${isActive ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
-                    >{String(label)}</NavLink>
-                ))}
+                {personal.map(item => renderLink(item, onClick))}
+                <span
+                    role="separator"
+                    aria-orientation={vertical ? 'horizontal' : 'vertical'}
+                    className={vertical ? 'my-1 h-px w-full bg-slate-200' : 'mx-3 h-7 w-1 rounded-full bg-slate-300'}
+                />
+                {shared.map(item => renderLink(item, onClick))}
             </>
         )
 
@@ -105,7 +121,7 @@ export default function App() {
                     {menuOpen && (
                         <div className="md:hidden border-t border-slate-200 bg-white px-4 pb-4 pt-3 w-full">
                             <nav className="flex flex-col gap-2">
-                                <NavLinks onClick={() => setMenuOpen(false)} />
+                                <NavLinks vertical onClick={() => setMenuOpen(false)} />
                             </nav>
                         </div>
                     )}
@@ -137,6 +153,7 @@ export default function App() {
                             <Route path="/project/:id" element={<ProjectPage />} />
                             <Route path="/users" element={<Users />} />
                             <Route path="/projects" element={<Projects />} />
+                            <Route path="/teams" element={<Teams />} />
                             <Route path="/user/:id" element={<UserProfile />} />
                             <Route path="/use_api" element={<ApiPage />} />
                             <Route path="/auth/github/callback" element={<GitHubCallback />} />

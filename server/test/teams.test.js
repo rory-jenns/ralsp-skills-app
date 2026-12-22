@@ -301,3 +301,46 @@ describe('GET /api/teams/:id/overview', () => {
         assert.equal((await api('GET', '/api/teams/nope/overview', { token: user.token })).status, 404)
     })
 })
+
+describe('POST /api/teams/:id/members/by-email', () => {
+    async function setup() {
+        const lead = await makeUser()
+        const team = await createTeam(lead)
+        const ann = await makeUser({ name: 'Ann', email: 'Ann@Example.com' })
+        const bob = await makeUser({ name: 'Bob', email: 'bob@example.com' })
+        return { lead, team, ann, bob }
+    }
+    const byEmail = (team, token, emails) => api('POST', `/api/teams/${team.id}/members/by-email`, { token, body: { emails } })
+    const memberIds = async team => (await query('SELECT user_id FROM user_teams WHERE team_id = $1 ORDER BY user_id', [team.id])).map(r => r.user_id)
+
+    it('adds the users with those emails (ignoring case), and reports existing members and unknown emails', async () => {
+        const { lead, team, ann, bob } = await setup()
+        await addMember(team.id, bob.id)
+        const res = await byEmail(team, lead.token, [' ann@example.COM ', 'bob@example.com', 'nobody@example.com', 'ANN@example.com'])
+        assert.equal(res.status, 200)
+        assert.deepEqual(res.body, {
+            added: [{ id: ann.id, name: 'Ann' }],
+            already: [{ id: bob.id, name: 'Bob' }],
+            not_found: ['nobody@example.com'],
+        })
+        assert.deepEqual(await memberIds(team), [ann.id, bob.id].sort())
+        assert.ok(!JSON.stringify(res.body).includes('Ann@Example.com'), 'stored emails are not returned')
+    })
+
+    it('lets an admin use it, but not other users, even for themselves', async () => {
+        const { team, ann } = await setup()
+        const admin = await makeAdmin()
+        assert.equal((await byEmail(team, ann.token, ['ann@example.com'])).status, 403)
+        assert.equal((await byEmail(team, undefined, ['ann@example.com'])).status, 401)
+        assert.equal((await byEmail(team, admin.token, ['ann@example.com'])).status, 200)
+        assert.equal((await byEmail({ id: 'nope' }, admin.token, ['ann@example.com'])).status, 404)
+    })
+
+    it('rejects a bad list', async () => {
+        const { lead, team } = await setup()
+        for (const emails of [undefined, [], 'ann@example.com', [''], [42], Array.from({ length: 201 }, (_, i) => `u${i}@x`)]) {
+            assert.equal((await byEmail(team, lead.token, emails)).status, 400, JSON.stringify(emails)?.slice(0, 40))
+        }
+        assert.deepEqual(await memberIds(team), [])
+    })
+})

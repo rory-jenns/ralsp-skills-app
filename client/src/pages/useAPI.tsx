@@ -68,6 +68,10 @@ const ENDPOINTS: { group: string; endpoints: Endpoint[] }[] = [
                 method: 'DELETE', path: '/api/teams/:id/members/:userId', auth: 'user', description: 'Remove a member (self, team owner or admin)',
                 fields: [id(), id('userId')],
             },
+            {
+                method: 'POST', path: '/api/teams/:id/members/by-email', auth: 'user', description: 'Add members by email (lead or admin); reports already-members and unknown emails',
+                fields: [id(), { name: 'emails', in: 'body', kind: 'json', placeholder: '["ada@example.com","grace@example.com"]' }],
+            },
         ],
     },
     {

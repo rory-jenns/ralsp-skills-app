@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import Alert from '../components/Alert'
 import DeleteButton from '../components/DeleteButton'
+import CsvImport, { type CsvRow, type ImportResult } from '../components/CsvImport'
 import { matchesSlug, normalizeTeamName, teamNameError, teamPath, teamSlug } from '../teamNames'
 import { LEVELS, LEVEL_CHIP, LEVEL_COLOR, RANK, type Level } from '../levels'
 
@@ -321,7 +322,12 @@ function TeamOverview({ overview, onChanged, onMessage }: {
                     {can_manage && <EditToggle open={managing} onClick={() => setManaging(v => !v)} label="Manage members" />}
                 </div>
                 {showControls && (
-                    <AddMember team={team} members={members} onAdded={onChanged} onMessage={onMessage} />
+                    <>
+                        <AddMember team={team} members={members} onAdded={onChanged} onMessage={onMessage} />
+                        <div className="border-b border-slate-200 bg-slate-50 px-4 pb-4">
+                            <ImportMembers team={team} onAdded={onChanged} />
+                        </div>
+                    </>
                 )}
                 {members.length === 0 ? (
                     <p className="p-4 text-slate-500">This team has no members yet.</p>
@@ -531,5 +537,53 @@ function AddMember({ team, members, onAdded, onMessage }: {
                 {adding ? 'Adding…' : 'Add'}
             </button>
         </form>
+    )
+}
+
+// Lead / admin: add members from pasted CSV with an `email` column (POST /api/teams/:id/members/by-email, which
+// matches emails on the server, since only admins can see them). A `team` column is optional: if present, only
+// rows for this team are used, so server/db_bootstrap/team_members.csv can be pasted as it is. Saves straight away.
+function ImportMembers({ team, onAdded }: { team: Team; onAdded: () => void }) {
+    const importRows = async (rows: CsvRow[]): Promise<ImportResult> => {
+        if (!('email' in rows[0])) return { error: 'The CSV needs an “email” column.' }
+        const warnings: string[] = []
+        const hasTeam = 'team' in rows[0]
+        const sameTeam = (name: string) => normalizeTeamName(name).toLowerCase() === team.name.toLowerCase()
+        const skipped = hasTeam ? rows.filter(r => r.team && !sameTeam(r.team)).length : 0
+        const emails = rows
+            .filter(r => !hasTeam || !r.team || sameTeam(r.team))
+            .map(r => r.email)
+            .filter(Boolean)
+        if (skipped) warnings.push(`Skipped ${skipped} row${skipped === 1 ? '' : 's'} for other teams.`)
+        if (!emails.length) return { error: 'No emails to add.', warnings }
+        try {
+            const { data } = await axios.post(`/api/teams/${team.id}/members/by-email`, { emails })
+            const names = (list: { name: string | null }[]) => list.map(u => u.name || 'Unnamed user').join(', ')
+            if (data.already.length) warnings.push(`Already members: ${names(data.already)}.`)
+            if (data.not_found.length) warnings.push(`No account for: ${data.not_found.join(', ')}. They need to sign in once first.`)
+            if (data.added.length) onAdded()
+            return {
+                success: data.added.length
+                    ? `Added ${data.added.length} member${data.added.length === 1 ? '' : 's'}: ${names(data.added)}.`
+                    : 'No new members added.',
+                warnings,
+            }
+        } catch (err) {
+            return { error: apiError(err, 'Failed to add the members.'), warnings }
+        }
+    }
+
+    return (
+        <CsvImport
+            title="Add members from CSV"
+            actionLabel="Add members"
+            example={['email', 'ada@example.com', 'grace@example.com'].join('\n')}
+            help={<>
+                Paste CSV with an <code>email</code> column, one person per row. People are matched by the email on their
+                account, ignoring case, and added straight away. Only people who have signed in at least once have an account.
+                An optional <code>team</code> column limits the import to rows for this team.
+            </>}
+            onImport={importRows}
+        />
     )
 }
