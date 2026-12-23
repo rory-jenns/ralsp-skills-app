@@ -12,7 +12,7 @@
         "typecheck": "tsc --noEmit"
     },
     "engines": {
-        "node": ">=18"
+        "node": ">=26"
     },
     "devDependencies": {
         "@types/node": "^20.4.2",
@@ -32,13 +32,13 @@
         "tailwindcss": "^3",
         "tslib": "^2",
         "typescript": "^5",
-        "vite": "^5"
+        "vite": "^8.4.5"
     },
     "dependencies": {
         "axios": "^1",
         "papaparse": "^5.7.2",
         "react": "18.2.0",
         "react-dom": "18.2.0",
-        "react-router-dom": "^6"
+        "react-router-dom": "^7.18.8"
     }
 }
