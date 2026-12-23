@@ -20,6 +20,6 @@ const USER_COLS = 'id, name, role, created_at, updated_at'
 // Admin-only view of a user (GET /api/admin/users): adds the email address
 const ADMIN_USER_COLS = `${USER_COLS}, email`
 
-const TOKEN_TTL = '24h'
+const TOKEN_TTL = '8h'
 
 module.exports = { JWT_SECRET, PORT, FRONTEND_ORIGIN, isAdminEmail, LEVEL_RANK, USER_COLS, ADMIN_USER_COLS, TOKEN_TTL }

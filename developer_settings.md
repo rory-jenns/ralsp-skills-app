@@ -68,7 +68,7 @@ These are not environment variables. Change them in the source.
 
 | Setting | Where | Purpose |
 | --- | --- | --- |
-| `TOKEN_TTL` (`'24h'`) | `server/src/lib/config.js` | How long a login lasts. |
+| `TOKEN_TTL` (`'8h'`) | `server/src/lib/config.js` | How long a login lasts. |
 | `NAME_RULES` | `server/src/lib/names.js`, mirrored in `src/teamNames.ts` | Team-name whitelist, 80-character limit, reserved names (`create`) and uniqueness. Skill and category names must be unique ignoring case. Keep the server and frontend copies in sync. |
 | `OWNED_TABLES` (`teams`, `projects`) | `server/src/lib/helpers.js` | Tables whose creator owns rows and can edit them. Other tables are admin-only to edit. |
 | `EDITABLE` | `server/src/lib/helpers.js` | Which request-body fields each table accepts. |

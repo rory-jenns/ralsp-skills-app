@@ -8,7 +8,9 @@ CSV files to seed a new database, and `seed.js`, which sends them through the ad
 ```sh
 cd server
 npm install   # once: the script uses csv-parse
-# 1. Sign in to the app as an admin and copy your token: localStorage.token in the browser console
+# 1. Sign in to the app as an admin and copy your token: 
+# localStorage.token in the browser console
+# Find in: web page -> inspect -> Storage -> Local Storage -> http://localhost:8080 -> token
 # 2. Seed categories and skills (these need no users)
 API_TOKEN=<token> node db_bootstrap/seed.js --only categories,skills
 # 3. Later: replace EMAIL_01@DOMAIN…EMAIL_25@DOMAIN in the other CSVs with real users' emails, then
