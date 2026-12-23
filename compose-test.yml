@@ -32,7 +32,7 @@ services:
 
   tests:
     # Debian-based, as in docker-compose.yml: Alpine's DNS lookups fail on this network, and npm needs the registry
-    image: node:20-slim
+    image: node:26-slim
     working_dir: /app
     # Installs exactly what package-lock.json lists (no dev dependencies; the tests need none), then runs them
     command: sh -c "npm ci --omit=dev --no-audit --no-fund && npm test"
