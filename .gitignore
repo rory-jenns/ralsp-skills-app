@@ -16,4 +16,6 @@ pnpm-debug.log*
 .DS_Store
 .vscode/.history
 .secrets
+CLAUDE.md
+tasks.md
 

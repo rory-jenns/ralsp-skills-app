@@ -1,0 +1,9 @@
+name,summary,status,team,owner
+Aurora Imager,Wide-field auroral imager for a small satellite mission.,active,Optical Instruments,EMAIL_03@DOMAIN
+Cryocooler Upgrade,Replace the instrument cryocooler with a longer-life design.,planning,Mechanical & Thermal,EMAIL_04@DOMAIN
+Ground Station Automation,Automate pass scheduling and antenna control for the ground station.,active,Ground Segment,EMAIL_01@DOMAIN
+On-board Data Compression,Lossless compression for instrument science data on the spacecraft.,backlog,Flight Software,EMAIL_02@DOMAIN
+Methane Retrieval Pipeline,Retrieve atmospheric methane concentrations from spectrometer data.,active,Earth Observation Data,EMAIL_05@DOMAIN
+Space Weather Dashboard,Live dashboard of space weather conditions for operations teams.,planning,Earth Observation Data,EMAIL_21@DOMAIN
+Instrument Qualification Campaign,Environmental qualification of the new spectrometer flight model.,active,Mission Assurance,EMAIL_06@DOMAIN
+Lab Data Archive,Long-term archive and search for calibration and test data.,completed,Ground Segment,EMAIL_14@DOMAIN

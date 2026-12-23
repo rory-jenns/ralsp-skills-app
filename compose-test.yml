@@ -1,0 +1,51 @@
+# compose-test.yml: runs the API tests (server/test/) against a throwaway Postgres.
+#
+#   docker compose -f compose-test.yml up --exit-code-from tests
+#
+# The exit code is the tests' own, so this works in scripts and CI. When the tests finish, both containers
+# stop. They are left stopped, not removed, and the next run reuses them: the database starts empty again,
+# since its data is only in memory. A `down` is not needed. To tidy up fully:
+#   docker compose -f compose-test.yml down -v     # remove the containers, network and node_modules volume
+# Nothing here reads .env, publishes a port or touches the dev stack in docker-compose.yml.
+
+# Its own project name, so it never shares a project with the dev stack. If both used the same name
+# (for example, both defaulting to the folder name), this file's "db" would replace the dev database container.
+name: skills-tests
+
+services:
+  db:
+    image: postgres:16-alpine
+    # Leave the database's logs out of `up`, so only the tests' output shows
+    attach: false
+    environment:
+      POSTGRES_DB: skills_test
+      POSTGRES_USER: skills
+      POSTGRES_PASSWORD: test  # Throwaway database, reachable only from the tests container
+    # Data lives in memory: nothing is kept between runs, and it is faster than a volume
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U skills -d skills_test" ]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  tests:
+    # Debian-based, as in docker-compose.yml: Alpine's DNS lookups fail on this network, and npm needs the registry
+    image: node:26-slim
+    working_dir: /app
+    # Installs exactly what package-lock.json lists (no dev dependencies; the tests need none), then runs them
+    command: sh -c "npm ci --omit=dev --no-audit --no-fund && npm test"
+    environment:
+      # The database name must end in _test; the tests empty every table before each test
+      TEST_DATABASE_URL: postgres://skills:test@db:5432/skills_test
+    volumes:
+      - ./server:/app
+      # Keeps the container's Linux node_modules separate from the host's server/node_modules
+      - test_node_modules:/app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  test_node_modules:
