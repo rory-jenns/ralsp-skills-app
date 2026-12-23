@@ -19,7 +19,7 @@ services:
   api:
     # Debian-based, not Alpine: Alpine's DNS lookup fails outright (EAI_AGAIN) when the IPv6 (AAAA)
     # query times out, which happens on this network. The API needs to reach github.com for sign-in.
-    image: node:20-slim
+    image: node:26-slim
     working_dir: /app
     # ./server is bind-mounted below. nodemon restarts the API when a file changes;
     # --legacy-watch polls, because Docker on macOS doesn't pass file-change events into the mount.
